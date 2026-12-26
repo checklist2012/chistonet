@@ -9,7 +9,7 @@ yozora_dir="${YOZORA_DEVICE_DIR:-/var/root/yozora-probe}"
 yozora_render="${YOZORA_DEVICE_RENDER:-yozora-render.t}"
 yozora_rounds="${YOZORA_STRESS_ROUNDS:-2}"
 yozora_sites="${YOZORA_STRESS_SITES:-https://ru.wikipedia.org/wiki/Яблоко https://habr.com/ru/articles/ https://github.com/ https://vk.com/ https://www.reddit.com/ https://news.ycombinator.com/ https://pikabu.ru/ https://lenta.ru/ https://gemini.google.com/ https://developer.mozilla.org/ru/ https://www.youtube.com/}"
-yozora_ssh=(sshpass -e ssh -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o LogLevel=ERROR -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+yozora_ssh=(sshpass -e ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o LogLevel=ERROR -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
 failures=0
 lost=0
