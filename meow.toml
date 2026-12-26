@@ -102,7 +102,7 @@ files = [
   "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZLog.m",
   "app/YZCrash.m", "app/YZLogController.m", "app/YZSystemNotifier.m", "app/YZSitesController.m", "app/YZCertificates.m", "app/YZCertificatesController.m",
   "app/YZAdblockController.m", "app/YZDebugOverlay.m",
-  "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZSignIn.m",
+  "app/YZColorPicker.m", "app/YZTabStrip.m", "app/YZSignIn.m",
   # the blur of the start page photo is used by the app only, so it is built here and not in libYozoraCore (which needs a webkit build)
   "core/yozora_blur.c",
   # the order of the blocks of the start page, app only like the blur
@@ -138,7 +138,7 @@ files = [
   "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZLog.m",
   "app/YZCrash.m", "app/YZLogController.m", "app/YZSystemNotifier.m", "app/YZSitesController.m", "app/YZCertificates.m", "app/YZCertificatesController.m",
   "app/YZAdblockController.m", "app/YZDebugOverlay.m",
-  "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZSignIn.m",
+  "app/YZColorPicker.m", "app/YZTabStrip.m", "app/YZSignIn.m",
   # the blur of the start page photo is used by the app only, so it is built here and not in libYozoraCore (which needs a webkit build)
   "core/yozora_blur.c",
   # the order of the blocks of the start page, app only like the blur
@@ -176,7 +176,7 @@ files = [
   "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZLog.m",
   "app/YZCrash.m", "app/YZLogController.m", "app/YZSystemNotifier.m", "app/YZSitesController.m", "app/YZCertificates.m", "app/YZCertificatesController.m",
   "app/YZAdblockController.m", "app/YZDebugOverlay.m",
-  "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZSignIn.m",
+  "app/YZColorPicker.m", "app/YZTabStrip.m", "app/YZSignIn.m",
   # the blur of the start page photo is used by the app only, so it is built here and not in libYozoraCore (which needs a webkit build)
   "core/yozora_blur.c",
   # the order of the blocks of the start page, app only like the blur
@@ -276,10 +276,6 @@ to = "fonts"
 
 # the launch storyboard of ios 9 split view and slide over: an empty white view controller compiled by ibtool, so
 # this build needs no ibtool
-[[ipa.ipa-armv7.tree]]
-from = "app/LaunchScreen.storyboardc"
-to = "LaunchScreen.storyboardc"
-
 # the icons, the interface glyphs and the launch images sit flat in the bundle. meow puts a tree under a name, never at
 # the root, so these are files; tests/test_bundle_inputs.py fails when one is added to the folders and not listed here
 
@@ -512,10 +508,6 @@ to = "fonts"
 
 # the launch storyboard of ios 9 split view and slide over: an empty white view controller compiled by ibtool, so
 # this build needs no ibtool
-[[ipa.ipa-arm64.tree]]
-from = "app/LaunchScreen.storyboardc"
-to = "LaunchScreen.storyboardc"
-
 # the icons, the interface glyphs and the launch images sit flat in the bundle. meow puts a tree under a name, never at
 # the root, so these are files; tests/test_bundle_inputs.py fails when one is added to the folders and not listed here
 
@@ -748,10 +740,6 @@ to = "fonts"
 
 # the launch storyboard of ios 9 split view and slide over: an empty white view controller compiled by ibtool, so
 # this build needs no ibtool
-[[ipa.ipa.tree]]
-from = "app/LaunchScreen.storyboardc"
-to = "LaunchScreen.storyboardc"
-
 # the icons, the interface glyphs and the launch images sit flat in the bundle. meow puts a tree under a name, never at
 # the root, so these are files; tests/test_bundle_inputs.py fails when one is added to the folders and not listed here
 

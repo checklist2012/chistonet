@@ -1,7 +1,7 @@
 [Русский](README.md) | **English**
 
 <p align="center">
-  <img src="art/icon.jpg" width="220" alt="chistonet">
+  <img src="art/readme-icon.png" width="220" alt="chistonet">
 </p>
 
 <h1 align="center">chistonet</h1>
@@ -52,8 +52,7 @@ Packages are placed in `build/ipa/`. Internal Yozora build target and file names
 
 Modern websites may not work completely. HTML5 video, including MP4, HLS and YouTube playback, is not guaranteed on older iOS versions. Global OLED styling may affect individual pages.
 
-## Credits
-
+## License
 - Based on [Yozora](https://github.com/sqmrak/yozora) by [sqmrak](https://github.com/sqmrak).
 - Built with [meow](https://github.com/sqmrak/meow).
 - Source code: GNU GPL v3, as specified by the original license file. Dependency notices and licenses are retained.

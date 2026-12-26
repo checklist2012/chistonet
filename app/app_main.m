@@ -8,7 +8,6 @@
 #import "YZCompat.h"
 #import "YZLog.h"
 #import <QuartzCore/QuartzCore.h>
-#import "YZSplashController.h"
 #import "YZSystemNotifier.h"
 #import "YZSettings.h"
 #import "YZStrings.h"
@@ -128,7 +127,6 @@ static void YZProbeWirelessData(void) {
 @interface YZAppDelegate : UIResponder <UIApplicationDelegate> {
     UIWindow *_window;
     YZBrowserController *_browser;
-    YZSplashController *_splash;
     // a link that came before the browser existed
     NSURL *_pendingURL;
     // a hidden app is given a few minutes to finish what it started: downloads go on under this task and are paused before it ends
@@ -154,23 +152,12 @@ static void YZProbeWirelessData(void) {
     yozora_set_clipboard_writer(YZWriteClipboard);
     [application setStatusBarStyle:[YZTheme statusBarStyle]];
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    self.window.backgroundColor = [YZSplashController launchColor];
-    // the browser takes a moment to make, so the splash is drawn first and the browser is made on the next turn of the run loop
-    _splash = [[YZSplashController alloc] init];
+    self.window.backgroundColor = [UIColor whiteColor];
     UIViewController *root = [[[YZRootController alloc] init] autorelease];
-    [root addChildViewController:_splash];
-    _splash.view.frame = root.view.bounds;
-    _splash.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [root.view addSubview:_splash.view];
-    [_splash didMoveToParentViewController:root];
+    root.view.backgroundColor = [UIColor whiteColor];
     self.window.rootViewController = root;
     [self.window makeKeyAndVisible];
-    // send the splash layers to the render server before making the browser
-    [_splash.view layoutIfNeeded];
-    [_splash play];
-    [CATransaction flush];
-    [self performSelector:@selector(startBrowser) withObject:nil afterDelay:0.05];
-    // a new install brings the icon of the app, the choice of the person is put back
+    [self performSelector:@selector(startBrowser) withObject:nil afterDelay:0];
     return YES;
 }
 
@@ -201,10 +188,8 @@ static void YZProbeWirelessData(void) {
     _browser.view.frame = root.view.bounds;
     _browser.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [_browser beginAppearanceTransition:YES animated:NO];
-    [_splash beginAppearanceTransition:NO animated:NO];
-    [root.view insertSubview:_browser.view belowSubview:_splash.view];
+    [root.view addSubview:_browser.view];
     [_browser didMoveToParentViewController:root];
-    [_splash endAppearanceTransition];
     [_browser endAppearanceTransition];
     SEL statusUpdate = NSSelectorFromString(@"setNeedsStatusBarAppearanceUpdate");
     if ([root respondsToSelector:statusUpdate])
@@ -212,13 +197,6 @@ static void YZProbeWirelessData(void) {
     [_browser.view layoutIfNeeded];
     // the strip behind the status bar takes the toolbar color
     self.window.backgroundColor = [YZTheme toolbarColor];
-    YZSplashController *splash = _splash;
-    _splash = nil;
-    [splash willMoveToParentViewController:nil];
-    [splash fadeOutWithCompletion:^{
-        [splash removeFromParentViewController];
-        [splash release];
-    }];
     // the launch got past JavaScriptCore and the first page core
     [YZSettings endJitStart];
     [YZCrash note:@"launch: browser ready"];
@@ -446,7 +424,6 @@ static void YZProbeWirelessData(void) {
 - (void)dealloc {
     [_pausedForBackground release];
     [_pendingURL release];
-    [_splash release];
     [_browser release];
     [_window release];
     [super dealloc];

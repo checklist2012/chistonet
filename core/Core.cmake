@@ -191,7 +191,6 @@ function(yozora_add_core)
             "${yozora_root}/app/YZAdblockController.m"
             "${yozora_root}/app/YZDebugOverlay.m"
             "${yozora_root}/app/YZColorPicker.m"
-            "${yozora_root}/app/YZSplashController.m"
             "${yozora_root}/app/YZTabStrip.m"
             )
         target_compile_options(Yozora PRIVATE -fno-objc-arc -Wall -Wextra -Werror)

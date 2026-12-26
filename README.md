@@ -1,7 +1,7 @@
 **Русский** | [English](README.en.md)
 
 <p align="center">
-  <img src="art/icon.jpg" width="220" alt="chistonet">
+  <img src="art/readme-icon.png" width="220" alt="chistonet">
 </p>
 
 <h1 align="center">chistonet</h1>
@@ -54,8 +54,7 @@ meow build ipa-armv7 ipa-arm64 deb-armv7 deb-arm64
 
 Современные сайты могут частично не работать. HTML5-видео, в том числе MP4, HLS и плеер YouTube, на старых версиях iOS не гарантированно воспроизводятся. OLED-перекраска также может влиять на внешний вид отдельных страниц.
 
-## Авторство
-
+## Лицензия
 - Основано на [Yozora](https://github.com/sqmrak/yozora) от [sqmrak](https://github.com/sqmrak).
 - Сборка на [meow](https://github.com/sqmrak/meow).
 - Лицензия исходного кода: GNU GPL v3, согласно приложенному исходному тексту лицензии. Уведомления и лицензии зависимостей сохраняются.

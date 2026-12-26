@@ -12,7 +12,7 @@ except ImportError:
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # the color of the splash of the app, and of the launch storyboard of iOS 9 and later
-LAUNCH_COLOR = (88, 30, 118)
+LAUNCH_COLOR = (255, 255, 255)
 
 # name, width and height in points, scales, first iOS that has the screen, iPad
 SCREENS = [

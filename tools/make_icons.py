@@ -8,7 +8,7 @@ SIZES = {
     ".png": 57, "@2x.png": 114,
     "-60.png": 60, "-60@2x.png": 120, "-60@3x.png": 180,
     "-72.png": 72, "-72@2x.png": 144,
-    "-76.png": 76, "-76@2x.png": 152,
+    "-76.png": 76, "-76@2x.png": 152, "-83.5@2x.png": 167,
 }
 
 # ios 6 springboard draws a prerendered icon as is, so the corners are cut here. the radius stays under the
@@ -21,11 +21,12 @@ def run(command):
 
 
 def rounded_alpha(size):
-    radius = size * CORNER_RADIUS
-    half = size / 2
-    reach = half - radius
-    return ("255*clip({r}+0.5-hypot(max(abs(X+0.5-{h})-{k},0),max(abs(Y+0.5-{h})-{k},0)),0,1)"
-            .format(r=radius, h=half, k=reach))
+    h = size / 2
+    return (
+        "255*clip((1-(pow(abs((X+0.5-{h})/{h}),5)"
+        "+pow(abs((Y+0.5-{h})/{h}),5)))*{h}/5+0.5,0,1)"
+    ).format(h=h)
+
 
 
 def main():
