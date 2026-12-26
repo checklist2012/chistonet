@@ -92,4 +92,4 @@ Modern websites may not work completely. HTML5 video, including MP4, HLS and You
 - Based on [Yozora](https://github.com/sqmrak/yozora) by [sqmrak](https://github.com/sqmrak).
 - Built with [meow](https://github.com/sqmrak/meow).
 - Source code: GNU GPL v3, as specified by the original license file. Dependency notices and licenses are retained.
-- Icon illustration supplied by the project owner; rights in the original illustration remain with its rights holder.
+- Icon: artwork by **zer0h**, used under **fair use** for **non-commercial** use.
