@@ -11,6 +11,33 @@
   A minimalist browser for older iPhones and iPads, based on <a href="https://github.com/sqmrak/yozora">Yozora</a>.
 </p>
 
+<!-- chisto-gallery:start -->
+## Screenshots
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0049.PNG"><img src="art/screenshots/IMG_0049.PNG" width="260" alt="Browsing"></a><br>
+      <strong>Browsing</strong>
+    </td>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0050.PNG"><img src="art/screenshots/IMG_0050.PNG" width="260" alt="Page settings"></a><br>
+      <strong>Page settings</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0051.PNG"><img src="art/screenshots/IMG_0051.PNG" width="260" alt="General settings"></a><br>
+      <strong>General settings</strong>
+    </td>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0052.PNG"><img src="art/screenshots/IMG_0052.PNG" width="260" alt="Browser menu"></a><br>
+      <strong>Browser menu</strong>
+    </td>
+  </tr>
+</table>
+<!-- chisto-gallery:end -->
+
 ## Install
 
 Add this repository in **Cydia** → **Sources** → **Edit** → **Add**:

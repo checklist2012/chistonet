@@ -11,6 +11,33 @@
   Минималистичный браузер для старых iPhone и iPad на основе <a href="https://github.com/sqmrak/yozora">Yozora</a>.
 </p>
 
+<!-- chisto-gallery:start -->
+## Скриншоты
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0049.PNG"><img src="art/screenshots/IMG_0049.PNG" width="260" alt="Просмотр сайтов"></a><br>
+      <strong>Просмотр сайтов</strong>
+    </td>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0050.PNG"><img src="art/screenshots/IMG_0050.PNG" width="260" alt="Настройки страниц"></a><br>
+      <strong>Настройки страниц</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0051.PNG"><img src="art/screenshots/IMG_0051.PNG" width="260" alt="Общие настройки"></a><br>
+      <strong>Общие настройки</strong>
+    </td>
+    <td align="center" width="50%">
+      <a href="art/screenshots/IMG_0052.PNG"><img src="art/screenshots/IMG_0052.PNG" width="260" alt="Меню браузера"></a><br>
+      <strong>Меню браузера</strong>
+    </td>
+  </tr>
+</table>
+<!-- chisto-gallery:end -->
+
 ## Установка
 
 Добавьте репозиторий в **Cydia** → **Sources** → **Edit** → **Add**:
