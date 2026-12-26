@@ -10,6 +10,62 @@
   <strong>Интернет без лишнего визуального шума.</strong><br>
   Минималистичный браузер для старых iPhone и iPad на основе <a href="https://github.com/sqmrak/yozora">Yozora</a>.
 </p>
+ 15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+**Русский** | [English](README.en.md)
+
+<p align="center">
+  <img src="art/icon.png" width="220" alt="chistocloud">
+</p>
+
+<h1 align="center">chistocloud</h1>
+
+<p align="center">
+  <strong>Только музыка, без лишнего визуального шума.</strong><br>
+  Нативный iOS5+ клиент soundcloak — альтернативного интерфейса soundcloud на <a href="https://maid.zone">maid.zone</a>.
+</p>
+
+## Установка
+
+Добавьте репозиторий в **Cydia** → **Sources** → **Edit** → **Add**:
+
+```text
+https://checklist2012.github.io/cydia/
+```
+
+В [Releases](https://github.com/checklist2012/chistonet/releases) также есть скомпилировнная .ipa
 
 ## О приложении
 
