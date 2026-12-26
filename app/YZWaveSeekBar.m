@@ -195,7 +195,8 @@ static UIBezierPath *YZWaveLine(CGFloat width, CGFloat amplitude, CGFloat mid) {
     if (value == _value)
         return;
     _value = value;
-    [self placeGliding:gliding && !_dragging];
+    (void)gliding;
+    [self placeGliding:NO];
 }
 
 - (void)setValue:(float)value { [self setValue:value gliding:NO]; }
@@ -228,50 +229,21 @@ static UIBezierPath *YZWaveLine(CGFloat width, CGFloat amplitude, CGFloat mid) {
 
 // backgrounding drops running animations, so they start again when the app is active
 - (void)syncMotion {
-    if (![self moving] || !_waving) {
-        // a wave going flat keeps travelling until the morph ends, the flat line hides it and removing it
-        // earlier would jump the crests
-        if (![_wave animationForKey:YZWaveMorphKey] || ![self moving])
-            [_wave removeAnimationForKey:YZWavePhaseKey];
-        return;
-    }
-    if ([_wave animationForKey:YZWavePhaseKey])
-        return;
-    CABasicAnimation *travel = [CABasicAnimation animationWithKeyPath:@"position.x"];
-    travel.fromValue = [NSNumber numberWithFloat:(float)(YZWaveSeekBarInset - WAVE_PERIOD)];
-    travel.toValue = [NSNumber numberWithFloat:(float)YZWaveSeekBarInset];
-    travel.duration = 1.3;
-    travel.repeatCount = HUGE_VALF;
-    travel.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
-    [_wave addAnimation:travel forKey:YZWavePhaseKey];
+    [_wave removeAnimationForKey:YZWavePhaseKey];
+    [_wave removeAnimationForKey:YZWaveMorphKey];
 }
 
 // the wave flattens into the line and rises again on the spring
 - (void)setWaving:(BOOL)waving {
-    if (_plain || waving == _waving)
-        return;
-    _waving = waving;
+    (void)waving;
+    _waving = NO;
+    [self syncMotion];
     if (_laidSize.width < 1)
         return;
-    CAShapeLayer *shown = (CAShapeLayer *)[_wave presentationLayer];
-    CGPathRef from = shown && shown.path ? shown.path : _wave.path;
-    CGPathRetain(from);
-    [_wave removeAnimationForKey:YZWaveMorphKey];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _wave.path = [self wavePath].CGPath;
     [CATransaction commit];
-    if ([self moving] && from) {
-        CABasicAnimation *morph = [CABasicAnimation animationWithKeyPath:@"path"];
-        morph.fromValue = (id)from;
-        morph.toValue = (id)_wave.path;
-        morph.duration = 0.45;
-        morph.timingFunction = YZWaveSpring();
-        morph.delegate = (id)self;
-        [_wave addAnimation:morph forKey:YZWaveMorphKey];
-    }
-    CGPathRelease(from);
-    [self syncMotion];
 }
 
 - (void)animationDidStop:(CAAnimation *)animation finished:(BOOL)finished {

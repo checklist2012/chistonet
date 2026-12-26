@@ -2,8 +2,6 @@
 #import "YZCrash.h"
 #import <objc/message.h>
 #import "YZCompat.h"
-#import "YZAccentEditor.h"
-#import "YZTintPicker.h"
 #if defined(__arm64__)
 #import "../core/core/YozoraMetal.h"
 // the row exists where the core can paint tiles on the gpu: arm64 from ios 11
@@ -11,27 +9,21 @@
 #else
 #define YZMetalRows
 #endif
-#import "YZBackground.h"
 #import "YZDnsPopup.h"
 #import "YZUserscriptsController.h"
-#import "YZMascotPreview.h"
-#import "YZAppIcon.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZControls.h"
 #import "YZDialog.h"
 #import "YZLog.h"
 #import "YZAdblockController.h"
 #import "YZLogController.h"
 #import "YZSitesController.h"
-#import "YZPasswordsController.h"
 #import "YZCertificates.h"
 #import "YZCertificatesController.h"
-#import "YZShape.h"
 #import "YZMotion.h"
 #import "YZSettings.h"
 #import "YZStrings.h"
 #import "YZTheme.h"
-#import "YZUpdateUI.h"
 #include "yozora_core.h"
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
@@ -54,7 +46,6 @@ typedef enum {
     YZRowBlockTrackers,
     YZRowAdblockRules,
     YZRowSitePermissions,
-    YZRowPasswords,
     YZRowDns,
     YZRowUserAgent,
     YZRowSiteHeaders,
@@ -69,6 +60,7 @@ typedef enum {
     YZRowEconomyMobile,
     YZRowReduceMotion,
     YZRowWebFonts,
+    YZRowLoadImages,
     YZRowDebug,
     YZRowLogging,
     YZRowLogOpen,
@@ -77,8 +69,6 @@ typedef enum {
     YZRowJit,
     YZRowJitState,
     YZRowMetal,
-    YZRowUpdate,
-    YZRowAbout
 } YZRow;
 
 // the navigation bar and the table take the colors of the chosen theme
@@ -207,6 +197,8 @@ static CGFloat YZMeasureHeight(NSString *text, UIFont *font, CGFloat width) {
 // the width left for a row's texts: the card is 16 points in on each side, the glyph disc, switch and chevron
 // take their room
 static CGFloat YZRowTextWidth(CGFloat tableWidth, BOOL disc, BOOL toggle, BOOL accessory) {
+    disc = NO;
+
     if ([YZTheme isFlat]) {
         // rows of ios 7 to 12 run the whole width: 15 points in, a square of 29 for the glyph, 51 for the switch
         CGFloat flatLeft = disc ? 15 + 29 + 12 : 15;
@@ -249,7 +241,6 @@ static CGFloat YZRowHeight(NSString *title, NSString *detail, CGFloat tableWidth
     UIView *lineBelow;
     UIView *lineAbove;
     // the color ball of a row that shows a color and morphs, hidden in every other row
-    YZMorphView *ball;
     // the color of the card at rest: the card color, or the tint of a chosen option
     UIColor *restColor;
     // the colors of the texts while a pressed row of the classic design is filled with the accent and its texts are white
@@ -312,13 +303,6 @@ static CGFloat YZRowHeight(NSString *title, NSString *detail, CGFloat tableWidth
     return toggle;
 }
 
-- (YZMorphView *)morphBall {
-    if (!ball) {
-        ball = [[YZMorphView alloc] initWithFrame:CGRectZero];
-        [disc addSubview:ball];
-    }
-    return ball;
-}
 
 - (BOOL)showsSwitch {
     return toggle && !toggle.hidden;
@@ -376,7 +360,7 @@ static CGFloat YZRowHeight(NSString *title, NSString *detail, CGFloat tableWidth
             savedTitleColor = nil;
             savedDetailColor = nil;
         }
-        [self showCardColor:pressed ? [YZClassic barMidColor] : (restColor ? restColor : [YZTheme cardColor])];
+        [self showCardColor:pressed ? [UIColor blackColor] : (restColor ? restColor : [YZTheme cardColor])];
         if (pressed)
             [YZTheme animateFeedbackOfView:disc];
         return;
@@ -402,7 +386,6 @@ static CGFloat YZRowHeight(NSString *title, NSString *detail, CGFloat tableWidth
         disc.bounds = CGRectMake(0, 0, 40, 40);
         disc.center = CGPointMake(16 + 20, ch / 2);
         icon.frame = bareMark ? disc.bounds : CGRectInset(disc.bounds, 8, 8);
-        ball.frame = CGRectInset(disc.bounds, 6, 6);
     }
     if ([self showsSwitch]) {
         CGSize size = [YZToggle controlSize];
@@ -436,7 +419,6 @@ static CGFloat YZRowHeight(NSString *title, NSString *detail, CGFloat tableWidth
         disc.bounds = CGRectMake(0, 0, 29, 29);
         disc.center = CGPointMake(15 + 14.5f, ch / 2);
         icon.frame = bareMark ? disc.bounds : CGRectInset(disc.bounds, 4, 4);
-        ball.frame = CGRectInset(disc.bounds, 4, 4);
     }
     if ([self showsSwitch]) {
         CGSize size = [YZToggle controlSize];
@@ -470,7 +452,6 @@ static CGFloat YZRowHeight(NSString *title, NSString *detail, CGFloat tableWidth
     [card release];
     [disc release];
     [icon release];
-    [ball release];
     [title release];
     [detail release];
     [accessory release];
@@ -496,10 +477,14 @@ static UIColor *YZMarkGround(void) {
 
 static void YZConfigureCell(YZSettingsCell *cell, NSString *title, NSString *detail, YZIcon glyph, UIImage *picture, BOOL hasGlyph, BOOL bare,
                             BOOL destructive, YZPosition position, UIColor *plate, BOOL chevron) {
+    hasGlyph = NO;
+    picture = nil;
+    (void)bare;
+
     cell->position = position;
     [cell setLocked:NO];
-    cell->withDisc = hasGlyph || picture;
-    cell->bareMark = bare && picture;
+    cell->withDisc = NO;
+    cell->bareMark = NO;
     [cell->savedTitleColor release];
     [cell->savedDetailColor release];
     cell->savedTitleColor = nil;
@@ -517,18 +502,17 @@ static void YZConfigureCell(YZSettingsCell *cell, NSString *title, NSString *det
     // the classic glyph is white on a lit rounded tile of the accent (or of the error red), the tile of the settings of the old system
     if ([YZTheme isClassic] && !picture && hasGlyph) {
         CGFloat radius = 9;
-        UIColor *tile = destructive ? [YZTheme errorColor] : [YZClassic barMidColor];
+        UIColor *tile = destructive ? [YZTheme errorColor] : [UIColor blackColor];
         cell->disc.layer.cornerRadius = radius;
         cell->disc.backgroundColor = [UIColor clearColor];
         cell->disc.layer.borderWidth = 0;
-        [YZClassic lightView:cell->disc color:tile radius:radius];
-        cell->icon.image = [YZClassic stampedImage:[YZTheme icon:glyph size:24 color:[UIColor whiteColor]]];
+        [YZTheme lightView:cell->disc color:tile radius:radius];
+        cell->icon.image = ([YZTheme icon:glyph size:24 color:[UIColor whiteColor]]);
     } else {
-        [YZClassic unlightView:cell->disc];
+        [YZTheme unlightView:cell->disc];
         cell->disc.layer.contents = nil;
     }
-    cell->ball.hidden = YES;
-    cell->icon.hidden = NO;
+    cell->icon.hidden = YES;
     // a row that is reused takes the size of the text of the moment
     cell->title.font = [YZTheme systemFontOfSize:flat ? 17 : 16];
     cell->detail.font = [YZTheme systemFontOfSize:13];
@@ -625,230 +609,15 @@ static void YZConfigureCell(YZSettingsCell *cell, NSString *title, NSString *det
 // pictures carry their own corners, so nothing masks them
 // the icons of ios 7 to 12 are 60 points, the other designs keep 64
 #define YZIconTileSide ([YZTheme isFlat] ? (CGFloat)60 : (CGFloat)64)
-static const CGFloat YZIconTileWidth = 88;
-static const CGFloat YZIconTilesHead = 44;
 #define YZIconTileHeight (YZIconTileSide + 46)
 
-static NSUInteger YZIconColumns(CGFloat width) {
-    CGFloat inset = [YZTheme isFlat] ? 30 : 64;
-    return MAX(1, (NSInteger)((width - inset + YZIconTileWidth - YZIconTileSide) / YZIconTileWidth));
-}
 
-@interface YZIconTile : UIControl {
-@public
-    NSString *iconName;
-    UIImageView *picture;
-    UIView *ring;
-    UILabel *label;
-}
-- (id)initWithName:(NSString *)name;
-- (void)showSelected:(BOOL)selected;
-@end
 
-@implementation YZIconTile
-- (id)initWithName:(NSString *)name {
-    self = [super initWithFrame:CGRectMake(0, 0, YZIconTileWidth, YZIconTileHeight)];
-    if (!self)
-        return nil;
-    iconName = [name copy];
-    ring = [[UIView alloc] initWithFrame:CGRectMake((YZIconTileWidth - YZIconTileSide) / 2 - 4, -4, YZIconTileSide + 8, YZIconTileSide + 8)];
-    // the ring runs concentric with the corner of the picture, a ring with a wider corner than the picture's left a dark wedge of the card in
-    // each corner of a selected icon
-    ring.layer.cornerRadius = YZIconTileSide * ([YZTheme isFlat] ? 0.2237f : 0.175f) + 4;
-    ring.layer.borderWidth = 3;
-    ring.userInteractionEnabled = NO;
-    [self addSubview:ring];
-    picture = [[UIImageView alloc] initWithFrame:CGRectMake((YZIconTileWidth - YZIconTileSide) / 2, 0, YZIconTileSide, YZIconTileSide)];
-    picture.contentMode = UIViewContentModeScaleAspectFit;
-    picture.userInteractionEnabled = NO;
-    // the files are cut with a corner of 0.175, the icons of ios 7 to 12 have 0.2237: the flat design cuts the picture to that corner, so the
-    // ring around it fits
-    if ([YZTheme isFlat]) {
-        picture.layer.cornerRadius = YZIconTileSide * 0.2237f;
-        picture.layer.masksToBounds = YES;
-    }
-    // an install that has to overwrite the Icon files keeps the real ones in its own folder, and the tile of the
-    // icon of the app shows those, the files of the bundle may hold the icon chosen
-    NSString *bundle = [[NSBundle mainBundle] bundlePath];
-    NSString *path = name ? [[NSBundle mainBundle] pathForResource:[name stringByAppendingString:@"-60@3x"] ofType:@"png"]
-                          : [bundle stringByAppendingPathComponent:@"yozora-original-icons/Icon-60@3x.png"];
-    if (!name && ![[NSFileManager defaultManager] fileExistsAtPath:path])
-        path = [[NSBundle mainBundle] pathForResource:@"Icon-60@3x" ofType:@"png"];
-    picture.image = path ? [UIImage imageWithContentsOfFile:path] : nil;
-    [self addSubview:picture];
-    label = [[UILabel alloc] initWithFrame:CGRectMake(0, YZIconTileSide + 8, YZIconTileWidth, 34)];
-    label.backgroundColor = [UIColor clearColor];
-    label.textAlignment = YZTextAlignmentCenter;
-    label.font = [YZTheme systemFontOfSize:12];
-    label.numberOfLines = 2;
-    if ([name isEqualToString:@"FoxClassic"])
-        label.text = @"Yozora\n(iOS 5-6)";
-    else if ([name isEqualToString:@"FoxModern"])
-        label.text = @"Yozora\n(iOS 7+)";
-    else
-        label.text = !name ? @"Yozora" : ([name isEqualToString:@"Fox"] ? @"YozoraFox" : name);
-    [self addSubview:label];
-    self.accessibilityLabel = label.text;
-    return self;
-}
 
-- (void)showSelected:(BOOL)selected {
-    ring.layer.borderColor = [[YZTheme accentColor] CGColor];
-    ring.hidden = !selected;
-    label.textColor = selected ? [YZTheme accentColor] : [YZTheme subtleTextColor];
-}
-
-- (void)setHighlighted:(BOOL)highlighted {
-    [super setHighlighted:highlighted];
-    self.alpha = highlighted ? 0.7f : 1;
-}
-
-- (void)dealloc {
-    [iconName release];
-    [picture release];
-    [ring release];
-    [label release];
-    [super dealloc];
-}
-@end
-
-static CGFloat YZIconTilesHeight(CGFloat tableWidth, NSString *note) {
-    CGFloat noteHeight = YZMeasureHeight(note, [YZTheme systemFontOfSize:13], MAX((CGFloat)0, tableWidth - 64));
-    NSUInteger rows = 1 + [YZAlternateIconNames() count] / YZIconColumns(tableWidth);
-    return YZIconTilesHead + rows * YZIconTileHeight + 12 + (noteHeight > 0 ? noteHeight + 12 : 0);
-}
 
 // the row of the app icons in the group of the first section: a card with a title, a tile for the icon of the app
 // and one for each alternate icon, and under them what keeps the choice from working where that is so
-@interface YZIconTilesCell : UITableViewCell {
-@public
-    UIView *card;
-    UILabel *title;
-    UILabel *note;
-    NSMutableArray *tiles;
-    YZPosition position;
-    UIView *lineAbove;
-    UIView *lineBelow;
-    void (^choose)(NSString *name);
-}
-- (void)showNote:(NSString *)text enabled:(BOOL)enabled position:(YZPosition)place;
-- (void)refreshSelection;
-@end
 
-@implementation YZIconTilesCell
-- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
-    self = [super initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
-    (void)style;
-    if (!self)
-        return nil;
-    self.backgroundColor = [UIColor clearColor];
-    self.contentView.backgroundColor = [UIColor clearColor];
-    self.selectionStyle = UITableViewCellSelectionStyleNone;
-    card = [[UIView alloc] initWithFrame:CGRectZero];
-    card.opaque = NO;
-    card.backgroundColor = [UIColor clearColor];
-    [self.contentView addSubview:card];
-    title = [[UILabel alloc] initWithFrame:CGRectZero];
-    title.backgroundColor = [UIColor clearColor];
-    title.font = [YZTheme systemFontOfSize:16];
-    [card addSubview:title];
-    note = [[UILabel alloc] initWithFrame:CGRectZero];
-    note.backgroundColor = [UIColor clearColor];
-    note.font = [YZTheme systemFontOfSize:13];
-    note.numberOfLines = 0;
-    note.lineBreakMode = YZLineBreakWordWrapping;
-    [card addSubview:note];
-    tiles = [[NSMutableArray alloc] init];
-    NSMutableArray *names = [NSMutableArray arrayWithObject:[NSNull null]];
-    [names addObjectsFromArray:YZAlternateIconNames()];
-    for (id name in names) {
-        YZIconTile *tile = [[[YZIconTile alloc] initWithName:name == [NSNull null] ? nil : name] autorelease];
-        [tile addTarget:self action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
-        [card addSubview:tile];
-        [tiles addObject:tile];
-    }
-    return self;
-}
-
-- (void)showNote:(NSString *)text enabled:(BOOL)enabled position:(YZPosition)place {
-    position = place;
-    if ([YZTheme isFlat]) {
-        card.layer.contents = nil;
-        card.backgroundColor = [YZTheme cardColor];
-    } else {
-        card.backgroundColor = [UIColor clearColor];
-        [YZTheme stretchImage:YZCardImage(position, [YZTheme cardColor]) caps:YZGroupRadius onView:card];
-    }
-    title.font = [YZTheme systemFontOfSize:[YZTheme isFlat] ? 17 : 16];
-    title.text = YZT(@"Значок приложения");
-    title.textColor = [YZTheme textColor];
-    note.text = text;
-    note.textColor = [YZTheme subtleTextColor];
-    card.userInteractionEnabled = enabled;
-    for (YZIconTile *tile in tiles)
-        tile.alpha = enabled ? 1 : 0.4f;
-    [self refreshSelection];
-    [self setNeedsLayout];
-}
-
-- (void)refreshSelection {
-    NSString *current = YZAlternateIconName();
-    for (YZIconTile *tile in tiles)
-        [tile showSelected:(!tile->iconName && !current) || [tile->iconName isEqualToString:current]];
-}
-
-- (void)tapped:(YZIconTile *)tile {
-    NSString *current = YZAlternateIconName();
-    if ((!tile->iconName && !current) || [tile->iconName isEqualToString:current])
-        return;
-    if (choose)
-        choose(tile->iconName);
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGFloat width = self.contentView.bounds.size.width, height = self.contentView.bounds.size.height;
-    BOOL flat = [YZTheme isFlat];
-    // a row of the flat design runs the whole width with its hairlines, the others are cards
-    card.frame = flat ? CGRectMake(0, 0, width, height) : CGRectMake(16, 1, width - 32, height - 2);
-    CGFloat cw = card.bounds.size.width, side = flat ? 15 : 16;
-    if (!lineAbove) {
-        lineAbove = [[UIView alloc] initWithFrame:CGRectZero];
-        lineBelow = [[UIView alloc] initWithFrame:CGRectZero];
-        [card addSubview:lineAbove];
-        [card addSubview:lineBelow];
-    }
-    lineAbove.hidden = lineBelow.hidden = !flat;
-    if (flat) {
-        CGFloat line = 1.0f / [[UIScreen mainScreen] scale];
-        lineAbove.frame = CGRectMake(0, 0, cw, line);
-        lineBelow.frame = CGRectMake(0, height - line, cw, line);
-        lineAbove.backgroundColor = lineBelow.backgroundColor = [YZTheme separatorColor];
-    }
-    title.frame = CGRectMake(side, 14, cw - 2 * side, 22);
-    NSUInteger columns = YZIconColumns(width), index = 0;
-    CGFloat start = side - (YZIconTileWidth - YZIconTileSide) / 2;
-    for (YZIconTile *tile in tiles) {
-        CGFloat x = start + (index % columns) * YZIconTileWidth;
-        CGFloat y = YZIconTilesHead + (index / columns) * YZIconTileHeight;
-        tile.frame = CGRectMake(x, y, YZIconTileWidth, YZIconTileHeight);
-        ++index;
-    }
-    CGFloat noteHeight = YZMeasureHeight(note.text, note.font, cw - 32);
-    note.frame = noteHeight > 0 ? CGRectMake(side, CGRectGetMaxY([[tiles lastObject] frame]) + 4, cw - 2 * side, noteHeight) : CGRectZero;
-}
-
-- (void)dealloc {
-    [lineAbove release];
-    [lineBelow release];
-    [card release];
-    [title release];
-    [note release];
-    [tiles release];
-    [choose release];
-    [super dealloc];
-}
-@end
 
 static YZPosition YZPositionOf(NSInteger row, NSInteger count) {
     if (count == 1)
@@ -868,221 +637,7 @@ static UIColor *YZMixColors(UIColor *first, UIColor *second, CGFloat t) {
 
 // the accent screen: the editor and a button back to the palette purple. a color is taken when a track is let
 // go, a chip picked or the digits finished, and the app follows through the changed block
-@interface YZAccentController : UIViewController {
-    UIScrollView *_scroll;
-    UIControl<YZTintControl> *_editor;
-    UIButton *_reset;
-    // the name of the screen, set in the bar next to the back arrow
-    NSString *_heading;
-    // the private accent screen shows the private palette whatever the session is, the disc morphs and a glow
-    // of the accent lies behind the title
-    BOOL _private;
-    CAGradientLayer *_glow;
-    void (^_changed)(void);
-}
-- (id)initWithChanged:(void (^)(void))changed;
-- (id)initPrivateWithChanged:(void (^)(void))changed;
-@end
 
-@implementation YZAccentController
-- (id)initWithChanged:(void (^)(void))changed {
-    self = [super initWithNibName:nil bundle:nil];
-    if (!self)
-        return nil;
-    _heading = [YZT(@"Цвет акцента") copy];
-    _changed = [changed copy];
-    return self;
-}
-
-- (id)initPrivateWithChanged:(void (^)(void))changed {
-    self = [self initWithChanged:changed];
-    if (!self)
-        return nil;
-    _private = YES;
-    [_heading release];
-    _heading = [YZT(@"Акцент приватной вкладки") copy];
-    return self;
-}
-
-// the editor shows the accent in use, the purple of the palette when none is chosen
-- (void)loadAccent {
-    // the private palette starts from its own purple, 269 degrees, and the normal one from the 286 of the app
-    yozora_accent accent = { _private ? YOZORA_PRIVATE_PALETTE_HUE : YOZORA_ACCENT_PALETTE_HUE, YOZORA_ACCENT_PALETTE_SATURATION, 1 };
-    if (_private)
-        [YZSettings customPrivateAccent:&accent];
-    else
-        [YZSettings customAccent:&accent];
-    _editor.hue = accent.hue;
-    _editor.saturation = accent.saturation;
-    _editor.brightness = accent.brightness;
-}
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
-    _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self.view addSubview:_scroll];
-    // ios 5 and 6: the view reaches under the bar (later systems do it for a clear bar by themselves)
-    if ([self respondsToSelector:NSSelectorFromString(@"setWantsFullScreenLayout:")])
-        [self setValue:[NSNumber numberWithBool:YES] forKey:@"wantsFullScreenLayout"];
-    // the classic design has its own picker: a square of colors with discs of metal. a design chosen later shows at the next visit of this screen
-    _editor = [YZTheme isClassic] ? (UIControl<YZTintControl> *)[[YZTintPicker alloc] initWithFrame:CGRectZero] : (UIControl<YZTintControl> *)[[YZAccentEditor alloc] initWithFrame:CGRectZero];
-    // both accent screens look the same: gradient ground, clear bar, gradient card, the morphing ball. the
-    // private one adds its palette and its own stored color
-    _editor.morphing = YES;
-    [self loadAccent];
-    [_editor addTarget:self action:@selector(commit) forControlEvents:UIControlEventTouchUpInside];
-    [_scroll addSubview:_editor];
-    _reset = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    [_reset setTitle:YZT(@"Фиолетовый по умолчанию") forState:UIControlStateNormal];
-    _reset.titleLabel.font = [YZTheme boldSystemFontOfSize:16];
-    _reset.layer.cornerRadius = 24;
-    [_reset addTarget:self action:@selector(resetAccent) forControlEvents:UIControlEventTouchUpInside];
-    [_scroll addSubview:_reset];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardShown:) name:UIKeyboardWillShowNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardHidden:) name:UIKeyboardWillHideNotification object:nil];
-    [self restyle];
-}
-
-// the colors of the screen come from the accent that was just taken
-- (void)restyle {
-    self.view.backgroundColor = [YZTheme screenColor];
-    {
-        // the whole ground is one gradient: the accent mixed into the private ground at the top, the private
-        // ground in the middle, darker below. it runs under the clear status strip and bar so no part is a
-        // flat color
-        if (!_glow) {
-            _glow = [[CAGradientLayer alloc] init];
-            [self.view.layer insertSublayer:_glow atIndex:0];
-        }
-        UIColor *base = [YZTheme surfaceColor], *accent = [YZTheme accentColor];
-        // the accent runs through the whole screen, deepest at the top left and fading to the dark of the private ground at the bottom right
-        _glow.startPoint = CGPointMake(0, 0);
-        _glow.endPoint = CGPointMake(0.85f, 1);
-        // a dark ground deepens toward black at the bottom, a light one toward a pale touch of the accent
-        UIColor *bottom = [YZTheme isDark] ? YZMixColors(base, [UIColor blackColor], 0.55f) : YZMixColors(base, accent, 0.07f);
-        _glow.colors = [NSArray arrayWithObjects:(id)YZMixColors(base, accent, [YZTheme isDark] ? 0.8f : 0.5f).CGColor,
-                        (id)YZMixColors(base, accent, [YZTheme isDark] ? 0.45f : 0.28f).CGColor, (id)YZMixColors(base, accent, 0.16f).CGColor, (id)bottom.CGColor, nil];
-        _glow.locations = [NSArray arrayWithObjects:[NSNumber numberWithFloat:0], [NSNumber numberWithFloat:0.3f], [NSNumber numberWithFloat:0.65f], [NSNumber numberWithFloat:1], nil];
-        _glow.frame = self.view.bounds;
-        // the classic screen is the grouped ground of the system under the bar of the system, without the accent gradient
-        _glow.hidden = [YZTheme isClassic];
-        if ([YZTheme isClassic])
-            self.view.backgroundColor = [YZTheme screenColor];
-        YZPaintBehindScreens(self.navigationController);
-        _scroll.backgroundColor = [UIColor clearColor];
-        [YZTheme styleTransparentNavigationBar:self.navigationController.navigationBar];
-    }
-    if ([YZTheme isClassic]) {
-        [YZClassic styleKey:_reset color:[YZClassic barMidColor] radius:9 modernRadius:24];
-    } else {
-        [_reset setBackgroundImage:nil forState:UIControlStateNormal];
-        [_reset setBackgroundImage:nil forState:UIControlStateHighlighted];
-        _reset.layer.cornerRadius = 24;
-        _reset.backgroundColor = [YZTheme cardColor];
-        [_reset setTitleColor:[YZTheme accentColor] forState:UIControlStateNormal];
-    }
-    [_editor applyTheme];
-}
-
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    [YZCrash note:[NSString stringWithFormat:@"screen %@", NSStringFromClass([self class])]];
-    // the private palette is on for as long as this screen is, the settings list restyles itself when it comes back
-    if (_private)
-        [YZTheme setPrivatePalettePreview:YES];
-    YZInstallBarTitle(self, _heading, self, @selector(back));
-    [self restyle];
-}
-
-- (void)viewWillDisappear:(BOOL)animated {
-    [super viewWillDisappear:animated];
-    if (_private)
-        [YZTheme setPrivatePalettePreview:NO];
-}
-
-// the private palette goes off before the pop starts, the settings behind restyle while this screen still
-// slides away and took the private colors for a moment
-- (void)back {
-    if (_private)
-        [YZTheme setPrivatePalettePreview:NO];
-    [self.navigationController popViewControllerAnimated:YES];
-}
-
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
-    CGFloat width = MIN((CGFloat)480, _scroll.bounds.size.width);
-    CGFloat x = floor((_scroll.bounds.size.width - width) / 2);
-    // the screen reaches under the bar, so its content starts below it
-    CGFloat inset = [YZTheme barOverlap:self.navigationController.navigationBar];
-    CGFloat top = inset + 8;
-    YZInstallBarTitle(self, _heading, self, @selector(back));
-    _glow.frame = self.view.bounds;
-    _editor.frame = CGRectMake(x, top, width, _editor.preferredHeight);
-    _reset.frame = CGRectMake(x + 16, top + _editor.preferredHeight + 8, width - 32, 48);
-    _scroll.contentSize = CGSizeMake(_scroll.bounds.size.width, top + _editor.preferredHeight + 72);
-}
-
-- (void)commit {
-    yozora_accent accent = { _editor.hue, _editor.saturation, _editor.brightness };
-    if (_private)
-        [YZSettings setCustomPrivateAccent:accent];
-    else
-        [YZSettings setCustomAccent:accent];
-    [self applied];
-}
-
-- (void)resetAccent {
-    if (_private)
-        [YZSettings resetPrivateAccent];
-    else
-        [YZSettings resetAccent];
-    [self loadAccent];
-    [YZTheme animateFeedbackOfView:_reset];
-    [self applied];
-}
-
-- (void)applied {
-    // the settings behind and the browser restyle in the palette of the session, not the private one this
-    // screen shows
-    if (_private)
-        [YZTheme setPrivatePalettePreview:NO];
-    if (_changed)
-        _changed();
-    if (_private)
-        [YZTheme setPrivatePalettePreview:YES];
-    [self restyle];
-    [self.view setNeedsLayout];
-}
-
-- (void)keyboardShown:(NSNotification *)note {
-    CGRect frame = [[[note userInfo] objectForKey:UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGRect keyboard = [self.view convertRect:frame fromView:nil];
-    CGFloat overlap = MAX((CGFloat)0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(keyboard));
-    _scroll.contentInset = UIEdgeInsetsMake(0, 0, overlap, 0);
-    _scroll.scrollIndicatorInsets = _scroll.contentInset;
-    [_scroll scrollRectToVisible:[_editor convertRect:_editor.editingRect toView:_scroll] animated:YES];
-}
-
-- (void)keyboardHidden:(NSNotification *)note {
-    (void)note;
-    _scroll.contentInset = UIEdgeInsetsZero;
-    _scroll.scrollIndicatorInsets = UIEdgeInsetsZero;
-}
-
-- (void)dealloc {
-    [YZCrash noteLifecycle:@"dealloc" object:self];
-    [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [_scroll release];
-    [_editor release];
-    [_reset release];
-    [_heading release];
-    [_glow removeFromSuperlayer];
-    [_glow release];
-    [_changed release];
-    [super dealloc];
-}
-@end
 
 // the text size screen: a sample card, a track of the percent and a button back to 100. the browser and
 // settings take the size when the finger leaves the track
@@ -1091,7 +646,7 @@ static UIColor *YZMixColors(UIColor *first, UIColor *second, CGFloat t) {
     UIView *_card;
     UILabel *_value;
     UILabel *_sample;
-    YZAccentTrack *_track;
+    UISlider *_track;
     UILabel *_low;
     UILabel *_high;
     UIButton *_reset;
@@ -1102,23 +657,10 @@ static UIColor *YZMixColors(UIColor *first, UIColor *second, CGFloat t) {
 - (id)initWithChanged:(void (^)(void))changed;
 @end
 
-@interface YZAboutController : UITableViewController {
-    YZBarFill *_barFill;
-    UIImageView *_hero;
-    CGFloat _heroWidth;
-    void (^_openAddress)(NSString *);
-}
-// the settings screen answers with a tab of Yozora, so a link of this screen does not leave for Safari
-@property (nonatomic, copy) void (^openAddress)(NSString *address);
-@end
 
 // sections fold: the developer one starts folded, the choice is kept between visits. a section is told by its
 // place, the names change with the language
 // the handles of the people who tested the builds, the same list as the about screen of Senko
-static NSString *const YZAboutTesters =
-    @"@menstry, @kfrom7, @Lineysom, @inraxx, @LimeDev, @shizotoaster, "
-    @"@xaxaxaxaxxaxaxaxaxaxaxaxaxaxa, @fly1ngangel, @CookieValerka, @Siqvw, "
-    @"@rakamaqfo, @s3dativee, @appIebionic, @merwleem, @libertea, @not_a_modder";
 
 static NSString *const YZCollapsedSectionsKey = @"yozora.settings.collapsed";
 static const NSInteger YZDeveloperSection = 3;
@@ -1136,10 +678,10 @@ static void YZSetSectionCollapsed(NSInteger section, BOOL collapsed) {
 }
 
 // the marks of the choice screens are drawn here and clipped to a Material shape of YZShape, as the avatar of exteria is
-static void YZBeginMark(CGFloat side, UIBezierPath **shape, YZShape kind) {
+static void YZBeginMark(CGFloat side, UIBezierPath **shape) {
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, 0);
     // the old system has no Material shapes: a mark is a rounded square, the shape of an icon of its home screen
-    *shape = [YZTheme isClassic] ? [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:side * 0.22f] : YZShapePath(kind, side);
+    *shape = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:side * 0.22f];
     CGContextSaveGState(UIGraphicsGetCurrentContext());
     [*shape addClip];
 }
@@ -1168,7 +710,7 @@ static NSString *YZMascotTitle(YZMascot mascot) {
     switch (mascot) {
     case YZMascotFox: return @"Yozora (Fox)";
     case YZMascotSenko: return @"Senko";
-    default: return @"Yozora";
+    default: return @"chistonet";
     }
 }
 
@@ -1199,8 +741,7 @@ static void YZFlagStar(CGContextRef ctx, CGFloat x, CGFloat y, CGFloat radius, C
 static UIImage *YZFlagMark(YZLanguage language, CGFloat side) {
     UIBezierPath *shape = nil;
     // the flag of japan uses the sun shape
-    YZShape kind = language == YZLanguageEnglish ? YZShapeFlower : (language == YZLanguageJapanese ? YZShapeSunny : YZShapeCookie);
-    YZBeginMark(side, &shape, kind);
+    YZBeginMark(side, &shape);
     CGContextRef ctx = UIGraphicsGetCurrentContext();
     if (language == YZLanguageChinese) {
         [YZHex(0xDE2910) setFill];
@@ -1277,7 +818,7 @@ static UIImage *YZThemeMark(YZThemeKind kind, UIColor *accent, CGFloat side) {
     default: ground = YZHex(0xfbf8ff); card = YZHex(0xe9e1f5); lines = YZHex(0x655a7a); break;
     }
     UIBezierPath *shape = nil;
-    YZBeginMark(side, &shape, YZShapeSunny);
+    YZBeginMark(side, &shape);
     [ground setFill];
     CGContextFillRect(UIGraphicsGetCurrentContext(), CGRectMake(0, 0, side, side));
     if ([YZTheme isClassic]) {
@@ -1305,9 +846,6 @@ static NSArray *YZEngineAddresses(void) {
 }
 
 // the color of each brand, which tints the chosen engine's plate
-static NSArray *YZEngineTints(void) {
-    return [NSArray arrayWithObjects:YZHex(0x4285f4), YZHex(0xde5833), YZHex(0xfc3f1d), YZHex(0xde5833), YZHex(0x00809d), YZHex(0x00809d), nil];
-}
 
 // values can contain credentials, so the rules live for one run
 static NSArray *YZSiteHeaders;
@@ -1326,7 +864,6 @@ static NSArray *YZSiteHeaders;
 - (void)dealloc {
     [YZCrash noteLifecycle:@"dealloc" object:self];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    YZShapeSetMorphPaused(NO);
     [_barFill removeFromSuperview];
     [_barFill release];
     [_store release];
@@ -1338,27 +875,25 @@ static NSArray *YZSiteHeaders;
 #pragma mark content
 
 - (NSArray *)generalSection:(NSNumber *(^)(YZRow))row {
-    NSMutableArray *section = [NSMutableArray arrayWithObjects:YZT(@"Основные"), row(YZRowLanguage), row(YZRowTheme), nil];
-    [section addObject:row(YZRowDesign)];
+    NSMutableArray *section = [NSMutableArray arrayWithObjects:YZT(@"Основные"), row(YZRowLanguage), nil];
     [section addObject:row(YZRowBarLayout)];
-    [section addObjectsFromArray:[NSArray arrayWithObjects:row(YZRowAccent), row(YZRowPrivateAccent), row(YZRowMascot), row(YZRowMascotGlow), row(YZRowSearchEngine), row(YZRowDesktopSite), row(YZRowTabsLayout), row(YZRowTextSize), row(YZRowAppIcons), nil]];
+    [section addObjectsFromArray:[NSArray arrayWithObjects:row(YZRowSearchEngine), row(YZRowDesktopSite), row(YZRowTabsLayout), row(YZRowTextSize), nil]];
     return section;
 }
 
 - (NSArray *)buildSections {
     NSNumber *(^row)(YZRow) = ^(YZRow kind) { return [NSNumber numberWithInt:kind]; };
     NSMutableArray *developer = [NSMutableArray arrayWithObjects:YZT(@"Для разработчиков"), row(YZRowDebug), row(YZRowLogging),
-        row(YZRowLogOpen), row(YZRowZombies), row(YZRowUnlockDesigns), nil];
+        row(YZRowLogOpen), row(YZRowZombies), nil];
     if (![YZSettings isInterpreterBuild])
         [developer addObject:row(YZRowJit)];
     [developer addObjectsFromArray:[NSArray arrayWithObjects:row(YZRowJitState), row(YZRowSiteHeaders), YZMetalRows nil]];
     return [NSArray arrayWithObjects:
         [self generalSection:row],
-        [NSArray arrayWithObjects:YZT(@"Приватность и безопасность"), row(YZRowBlockTrackers), row(YZRowAdblockRules), row(YZRowPasswords), row(YZRowSitePermissions), row(YZRowDns), row(YZRowUserAgent), row(YZRowUserscripts), row(YZRowCertificates), row(YZRowBlockThirdPartyCookies),
+        [NSArray arrayWithObjects:YZT(@"Приватность и безопасность"), row(YZRowBlockTrackers), row(YZRowAdblockRules), row(YZRowSitePermissions), row(YZRowDns), row(YZRowUserAgent), row(YZRowUserscripts), row(YZRowCertificates), row(YZRowBlockThirdPartyCookies),
          row(YZRowSaveHistory), row(YZRowClearHistory), row(YZRowClearSiteData), nil],
-        [NSArray arrayWithObjects:YZT(@"Страницы"), row(YZRowJavascript), row(YZRowEconomy), row(YZRowEconomyMobile), row(YZRowReduceMotion), row(YZRowWebFonts), nil],
+        [NSArray arrayWithObjects:YZT(@"Страницы"), row(YZRowJavascript), row(YZRowEconomy), row(YZRowEconomyMobile), row(YZRowReduceMotion), row(YZRowWebFonts), row(YZRowLoadImages), nil],
         developer,
-        [NSArray arrayWithObjects:YZT(@"О программе"), row(YZRowUpdate), row(YZRowAbout), nil],
         nil];
 }
 
@@ -1425,22 +960,9 @@ static NSArray *YZSiteHeaders;
 }
 
 // the balls of the accent rows hold still while the list is dragged or coasts, and go on when it rests
-- (void)setBallsMoving:(BOOL)moving {
-    YZShapeSetMorphPaused(!moving);
-    for (UITableViewCell *cell in [self.tableView visibleCells]) {
-        if ([cell isKindOfClass:[YZSettingsCell class]])
-            [((YZSettingsCell *)cell)->ball sync];
-    }
-}
 
-- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView { [self setBallsMoving:NO]; }
 
-- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
-    if (!decelerate)
-        [self setBallsMoving:YES];
-}
 
-- (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView { [self setBallsMoving:YES]; }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -1460,7 +982,6 @@ static NSArray *YZSiteHeaders;
     [super viewWillDisappear:animated];
     [YZCrash noteLifecycle:@"disappear" object:self];
     // a screen left in the middle of a drag must not leave the balls of the next one stopped
-    YZShapeSetMorphPaused(NO);
 }
 
 - (void)finish {
@@ -1472,101 +993,6 @@ static NSArray *YZSiteHeaders;
     [YZCrash note:@"settings: changed"];
     [self refresh];
     [_settingsDelegate settingsControllerDidChange:self];
-}
-
-#pragma mark app icon
-
-// why the picker is dimmed, empty where the choice works
-- (NSString *)iconNote {
-    return YZAppIconCurrentMode() == YZAppIconUnavailable ? YZT(@"Значок меняется на iOS 10.3 и новее или на джейлбрейке, где приложению можно записывать в свой пакет") : nil;
-}
-
-- (UITableViewCell *)iconTilesCellForTable:(UITableView *)table path:(NSIndexPath *)path {
-    YZIconTilesCell *cell = (YZIconTilesCell *)[table dequeueReusableCellWithIdentifier:@"YZIconTiles"];
-    if (!cell)
-        cell = [[[YZIconTilesCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"YZIconTiles"] autorelease];
-    YZSettingsController *me = self;
-    [cell->choose release];
-    cell->choose = [^(NSString *name) { [me chooseIcon:name]; } copy];
-    [cell showNote:[self iconNote] enabled:YZAppIconCurrentMode() != YZAppIconUnavailable
-          position:YZPositionOf(path.row - 1, (NSInteger)[[_sections objectAtIndex:path.section] count] - 1)];
-    return cell;
-}
-
-- (void)refreshIconTiles {
-    for (UITableViewCell *cell in [self.tableView visibleCells]) {
-        if ([cell isKindOfClass:[YZIconTilesCell class]])
-            [(YZIconTilesCell *)cell refreshSelection];
-    }
-}
-
-// the screen is covered while the change runs: before ios 10.3 it ends with SpringBoard starting again, which
-// takes the app with it
-- (UIView *)showIconBusy {
-    UIView *host = [self dialogHost];
-    UIView *cover = [[[UIView alloc] initWithFrame:host.bounds] autorelease];
-    cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    cover.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35f];
-    UIActivityIndicatorView *spinner = [[[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
-    spinner.center = CGPointMake(host.bounds.size.width / 2, host.bounds.size.height / 2);
-    spinner.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin | UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
-    [spinner startAnimating];
-    [cover addSubview:spinner];
-    [host addSubview:cover];
-    return cover;
-}
-
-- (void)chooseIcon:(NSString *)name {
-    YZSettingsController *me = self;
-    if (YZAppIconCurrentMode() != YZAppIconRewrite) {
-        [self changeIconTo:name];
-        return;
-    }
-    YZDialog *dialog = [YZDialog dialogWithTitle:YZT(@"Сменить значок?") message:YZT(@"Значок поменяется после перезапуска SpringBoard: экран мигнёт и приложение закроется")
-                                     cancelTitle:YZT(@"Отмена") confirmTitle:YZT(@"Сменить") destructive:NO handler:^(NSInteger index, NSArray *texts) {
-        (void)texts;
-        if (index == 1)
-            [me changeIconTo:name];
-    }];
-    [dialog showInView:[self dialogHost]];
-}
-
-- (void)changeIconTo:(NSString *)name {
-    YZSettingsController *me = self;
-    YZAppIconMode mode = YZAppIconCurrentMode();
-    UIView *busy = [self showIconBusy];
-    YZSetAlternateIcon(name, ^(NSError *error) {
-        [busy removeFromSuperview];
-        [me refreshIconTiles];
-        if (!error)
-            return;
-        NSLog(@"yozora: the app icon was not changed: %@", error);
-        NSString *detail = [NSString stringWithFormat:@"%@\n\n%@ (%@ %ld)", YZT(@"Не удалось сменить значок"), [error localizedDescription], [error domain], (long)[error code]];
-        // the call of ios 10.3 refused, and the bundle can be written: the old way is offered
-        if (mode == YZAppIconNative && YZAppIconCanRewrite()) {
-            YZDialog *ask = [YZDialog dialogWithTitle:YZT(@"Сменить значок?") message:[detail stringByAppendingFormat:@"\n\n%@", YZT(@"Значок поменяется после перезапуска SpringBoard: экран мигнёт и приложение закроется")]
-                                          cancelTitle:YZT(@"Отмена") confirmTitle:YZT(@"Сменить") destructive:NO handler:^(NSInteger index, NSArray *texts) {
-                (void)texts;
-                if (index != 1)
-                    return;
-                UIView *again = [me showIconBusy];
-                YZRewriteAppIcon(name, ^(NSError *rewriteError) {
-                    [again removeFromSuperview];
-                    [me refreshIconTiles];
-                    if (rewriteError)
-                        [me showIconError:[rewriteError localizedDescription]];
-                });
-            }];
-            [ask showInView:[me dialogHost]];
-            return;
-        }
-        [me showIconError:detail];
-    });
-}
-
-- (void)showIconError:(NSString *)text {
-    YZDialog *dialog = [YZDialog dialogWithTitle:YZT(@"Ошибка") message:text cancelTitle:nil confirmTitle:YZT(@"Готово") destructive:NO handler:nil];
-    [dialog showInView:[self dialogHost]];
 }
 
 #pragma mark values
@@ -1665,16 +1091,20 @@ static NSInteger YZUserAgentChoice(void) {
 
 static NSArray *YZEngineNames(void) { return [NSArray arrayWithObjects:@"Google", @"DuckDuckGo", YZT(@"Яндекс"), @"DuckDuckGo Lite", @"Bing", YZT(@"Bing (Китай)"), nil]; }
 // a mark missing from the bundle is an NSNull, arrayWithObjects: would stop at a nil and shorten the list
-static NSArray *YZEngineLogos(void) {
-    NSMutableArray *marks = [NSMutableArray array];
-    for (int engine = YOZORA_SEARCH_GOOGLE; engine <= YOZORA_SEARCH_BING_CHINA; ++engine) {
-        UIImage *mark = [YZTheme logoNamed:[YZSettings searchEngineLogoName:(yozora_search_engine)engine]];
-        [marks addObject:mark ? (id)mark : (id)[NSNull null]];
-    }
-    return marks;
-}
 
-- (NSString *)coreName { return [YZEngineNames() objectAtIndex:[YZSettings searchEngine]]; }
+- (NSString *)coreName {
+    NSString *custom = [YZSettings customSearchTemplate];
+
+    if ([custom length]) {
+        NSString *probe =
+            [custom stringByReplacingOccurrencesOfString:@"%s"
+                                            withString:@"query"];
+        NSString *host = [[NSURL URLWithString:probe] host];
+        return host ?: YZT(@"Своя поисковая система");
+    }
+
+    return [YZEngineNames() objectAtIndex:[YZSettings searchEngine]];
+}
 
 - (NSString *)titleForRow:(YZRow)kind {
     switch (kind) {
@@ -1693,7 +1123,6 @@ static NSArray *YZEngineLogos(void) {
     case YZRowBlockTrackers: return YZT(@"Блокировать рекламу и трекеры");
     case YZRowAdblockRules: return YZT(@"Правила блокировщика");
     case YZRowSitePermissions: return YZT(@"Разрешения сайтов");
-    case YZRowPasswords: return YZT(@"Пароли");
     case YZRowDns: return @"DNS";
     case YZRowUserAgent: return YZT(@"User agent");
     case YZRowSiteHeaders: return YZT(@"Заголовки сайтов");
@@ -1707,6 +1136,7 @@ static NSArray *YZEngineLogos(void) {
     case YZRowEconomy: return YZT(@"Экономная отрисовка");
     case YZRowEconomyMobile: return YZT(@"Только на мобильной сети");
     case YZRowReduceMotion: return YZT(@"Меньше анимаций");
+    case YZRowLoadImages: return YZT(@"Не загружать изображения");
     case YZRowWebFonts: return YZT(@"Шрифты сайтов");
     case YZRowDebug: return YZT(@"Отладка");
     case YZRowLogging: return YZT(@"Логирование");
@@ -1716,8 +1146,6 @@ static NSArray *YZEngineLogos(void) {
     case YZRowJit: return @"JIT";
     case YZRowJitState: return YZT(@"Состояние JIT");
     case YZRowMetal: return @"Metal";
-    case YZRowUpdate: return YZT(@"Обновление");
-    case YZRowAbout: return YZT(@"Об Yozora");
     // the row of the icon tiles has a title of its own inside its card
     case YZRowAppIcons: return @"";
     }
@@ -1737,13 +1165,8 @@ static NSArray *YZEngineLogos(void) {
     case YZRowSearchEngine: return [self coreName];
     case YZRowDesktopSite: return [YZSettings desktopSite] ? YZT(@"Как на ПК") : YZT(@"Как на телефоне");
     case YZRowTextSize: return [NSString stringWithFormat:@"%d%%", (int)[YZSettings textZoom]];
-    case YZRowUpdate: {
-        YZRelease *release = [YZUpdate cachedRelease];
-        return [YZUpdate isNewer:release] ? [NSString stringWithFormat:YZT(@"Доступна %@"), release.tag] : [NSString stringWithFormat:YZT(@"Установлена %@"), [YZUpdate installedVersion]];
-    }
     case YZRowAdblockRules: return YZT(@"Свои правила, как в списках Adblock Plus");
     case YZRowSitePermissions: return YZT(@"Место, уведомления и сайты без блокировщика");
-    case YZRowPasswords: return YZT(@"Логины сайтов в связке ключей");
     case YZRowDns: return [self dnsName];
     case YZRowUserAgent: return [YZUserAgentNames() objectAtIndex:YZUserAgentChoice()];
     case YZRowUserscripts: return YZT(@"Пользовательские скрипты");
@@ -1754,6 +1177,7 @@ static NSArray *YZEngineLogos(void) {
     case YZRowEconomy: return YZT(@"Страницы рисуются быстрее и мягче");
     case YZRowEconomyMobile: return YZT(@"На Wi-Fi страницы рисуются как обычно");
     case YZRowReduceMotion: return YZT(@"Сайты анимируют меньше и реже");
+    case YZRowLoadImages: return YZT(@"Экономия трафика и памяти");
     case YZRowWebFonts: return YZT(@"Без них страницы грузятся быстрее");
     case YZRowDebug: return YZT(@"Нагрузка, память, трафик и fps в углу экрана");
     case YZRowLogging: return YZT(@"Копить журнал приложения и страниц");
@@ -1783,7 +1207,6 @@ static NSArray *YZEngineLogos(void) {
     case YZRowBlockTrackers: return YZIconShield;
     case YZRowAdblockRules: return YZIconCode;
     case YZRowSitePermissions: return YZIconLink;
-    case YZRowPasswords: return YZIconLock;
     case YZRowDns: return YZIconShield;
     case YZRowUserAgent:
     case YZRowSiteHeaders: return YZIconCode;
@@ -1798,6 +1221,7 @@ static NSArray *YZEngineLogos(void) {
     case YZRowEconomyMobile: return YZIconSpeed;
     case YZRowMascotGlow: return YZIconBrush;
     case YZRowReduceMotion: return YZIconAnimation;
+    case YZRowLoadImages: return YZIconImage;
     case YZRowWebFonts: return YZIconFont;
     case YZRowDebug: return YZIconBugReport;
     case YZRowLogging: return YZIconTerminal;
@@ -1807,8 +1231,6 @@ static NSArray *YZEngineLogos(void) {
     case YZRowJit: return YZIconBolt;
     case YZRowJitState: return YZIconMemory;
     case YZRowMetal: return YZIconBolt;
-    case YZRowUpdate: return YZIconDownload;
-    case YZRowAbout: return YZIconInfo;
     case YZRowAppIcons: return YZIconImage;
     }
     return YZIconInfo;
@@ -1816,7 +1238,7 @@ static NSArray *YZEngineLogos(void) {
 
 - (BOOL)isSwitch:(YZRow)kind {
     return kind == YZRowBlockTrackers || kind == YZRowBlockThirdPartyCookies || kind == YZRowSaveHistory
-        || kind == YZRowJavascript || kind == YZRowEconomy || kind == YZRowEconomyMobile || kind == YZRowMascotGlow || kind == YZRowReduceMotion || kind == YZRowWebFonts
+        || kind == YZRowJavascript || kind == YZRowEconomy || kind == YZRowEconomyMobile || kind == YZRowMascotGlow || kind == YZRowReduceMotion || kind == YZRowWebFonts || kind == YZRowLoadImages
         || kind == YZRowDebug || kind == YZRowLogging || kind == YZRowZombies || kind == YZRowUnlockDesigns || kind == YZRowJit || kind == YZRowMetal;
 }
 
@@ -1830,6 +1252,7 @@ static NSArray *YZEngineLogos(void) {
     case YZRowEconomyMobile: return [YZSettings economyOnlyOnMobile];
     case YZRowMascotGlow: return [YZSettings mascotGlow];
     case YZRowReduceMotion: return [YZSettings reduceMotion];
+    case YZRowLoadImages: return ![YZSettings loadImages];
     case YZRowWebFonts: return [YZSettings webFonts];
     case YZRowDebug: return [YZSettings debugOverlay];
     case YZRowLogging: return [YZSettings logging];
@@ -1856,6 +1279,7 @@ static NSArray *YZEngineLogos(void) {
         [_settingsDelegate settingsControllerDidChange:self];
         break;
     case YZRowReduceMotion: [YZSettings setReduceMotion:on]; break;
+    case YZRowLoadImages: [YZSettings setLoadImages:!on]; break;
     case YZRowWebFonts: [YZSettings setWebFonts:on]; break;
     case YZRowDebug:
         [YZSettings setDebugOverlay:on];
@@ -1949,8 +1373,6 @@ static NSArray *YZEngineLogos(void) {
     if (path.row == 0)
         return [YZTheme isFlat] ? (path.section == 0 ? 46 : 52) : (path.section == 0 ? 48 : 60);
     YZRow kind = [self rowAtIndexPath:path];
-    if (kind == YZRowAppIcons)
-        return YZIconTilesHeight(table.bounds.size.width, [self iconNote]);
     return YZRowHeight([self titleForRow:kind], [self detailForRow:kind], table.bounds.size.width, YES, [self isSwitch:kind], [self hasChevron:kind]);
 }
 
@@ -2004,8 +1426,6 @@ static NSArray *YZEngineLogos(void) {
     if (path.row == 0)
         return [self headCellForSection:path.section table:table];
     YZRow kind = [self rowAtIndexPath:path];
-    if (kind == YZRowAppIcons)
-        return [self iconTilesCellForTable:table path:path];
     NSString *detail = [self detailForRow:kind];
     BOOL toggle = [self isSwitch:kind];
     YZSettingsCell *cell = (YZSettingsCell *)[table dequeueReusableCellWithIdentifier:@"YZSettingsRow"];
@@ -2013,53 +1433,10 @@ static NSArray *YZEngineLogos(void) {
         cell = [[[YZSettingsCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"YZSettingsRow"] autorelease];
     BOOL destructive = [self isDestructive:kind];
     // the search engine shows its own mark in place of a glyph
-    id mark = kind == YZRowSearchEngine ? [YZEngineLogos() objectAtIndex:[YZSettings searchEngine]] : nil;
+    id mark = nil;
     UIImage *picture = [mark isKindOfClass:[UIImage class]] ? mark : nil;
     YZConfigureCell(cell, [self titleForRow:kind], detail, [self glyphForRow:kind], picture, YES, NO, destructive,
                     YZPositionOf(path.row - 1, (NSInteger)[[_sections objectAtIndex:path.section] count] - 1), nil, [self hasChevron:kind]);
-    if (kind == YZRowAccent) {
-        // the accent shows itself as a ball of its color that changes its form, the way the private accent does
-        cell->disc.backgroundColor = [YZTheme cardColor];
-        cell->disc.layer.borderWidth = 1;
-        cell->disc.layer.borderColor = [[[YZTheme accentColor] colorWithAlphaComponent:0.5f] CGColor];
-        cell->icon.hidden = YES;
-        if ([YZTheme isClassic]) {
-            // the old system has no animated Material shapes: the accent is a lit chip of its color
-            cell->disc.backgroundColor = [UIColor clearColor];
-            cell->disc.layer.borderColor = [[UIColor colorWithWhite:0 alpha:0.45f] CGColor];
-            cell->disc.layer.cornerRadius = 9;
-            [YZClassic lightView:cell->disc color:[YZTheme accentColor] radius:9];
-        } else {
-            YZMorphView *ball = [cell morphBall];
-            ball.hidden = NO;
-            ball.color = [YZTheme accentColor];
-        }
-    }
-    if (kind == YZRowPrivateAccent) {
-        // the private accent is a ball of its color that morphs, on a disc of the private ground
-        yozora_accent shown = { YOZORA_PRIVATE_PALETTE_HUE, YOZORA_ACCENT_PALETTE_SATURATION, 1 };
-        [YZSettings customPrivateAccent:&shown];
-        float r, g, b;
-        yozora_accent_rgb(&shown, &r, &g, &b);
-        [YZTheme setPrivatePalettePreview:YES];
-        cell->disc.backgroundColor = [YZTheme cardColor];
-        cell->disc.layer.borderWidth = 1;
-        cell->disc.layer.borderColor = [[[YZTheme accentColor] colorWithAlphaComponent:0.5f] CGColor];
-        [YZTheme setPrivatePalettePreview:NO];
-        cell->icon.hidden = YES;
-        if ([YZTheme isClassic]) {
-            // the chip is lit in the private accent: the lit surface the cell gave every glyph row is tinted with the accent of the normal
-            // session, so it is made again with the color of this row
-            cell->disc.backgroundColor = [UIColor clearColor];
-            cell->disc.layer.borderColor = [[UIColor colorWithWhite:0 alpha:0.45f] CGColor];
-            cell->disc.layer.cornerRadius = 9;
-            [YZClassic lightView:cell->disc color:[UIColor colorWithRed:r green:g blue:b alpha:1] radius:9];
-        } else {
-            YZMorphView *ball = [cell morphBall];
-            ball.hidden = NO;
-            ball.color = [UIColor colorWithRed:r green:g blue:b alpha:1];
-        }
-    }
     cell->toggle.hidden = !toggle;
     if (toggle) {
         YZToggle *control = [cell switchControl];
@@ -2174,7 +1551,6 @@ static NSArray *YZEngineLogos(void) {
         choice.tints = nil;
         choice.bareMarks = YES;
         choice.selected = [YZSettings mascot];
-        choice.mascotPreview = YES;
         break;
     case YZRowDesktopSite:
         choice.heading = YZT(@"Версия сайта");
@@ -2196,12 +1572,33 @@ static NSArray *YZEngineLogos(void) {
         break;
     case YZRowSearchEngine:
         choice.heading = YZT(@"Поисковая система");
-        choice.titles = YZEngineNames();
-        choice.details = YZEngineAddresses();
-        choice.pictures = YZEngineLogos();
-        choice.tints = YZEngineTints();
-        choice.bareMarks = NO;
-        choice.selected = [YZSettings searchEngine];
+        {
+            NSString *custom = [YZSettings customSearchTemplate];
+
+            choice.titles = [YZEngineNames()
+                arrayByAddingObject:YZT(@"Своя поисковая система")];
+
+            choice.details = [YZEngineAddresses()
+                arrayByAddingObject:custom ?: @"https://example.org/search?q=%s"];
+
+            choice.pictures = nil;
+
+            choice.tints = nil;
+
+            choice.bareMarks = NO;
+
+            if ([custom length]) {
+                choice.selected = [YZEngineNames() count];
+
+                choice.titles = [choice.titles
+                    arrayByAddingObject:YZT(@"Изменить поисковую систему")];
+
+                choice.details = [choice.details
+                    arrayByAddingObject:@""];
+            } else {
+                choice.selected = [YZSettings searchEngine];
+            }
+        }
         break;
     default:
         break;
@@ -2247,6 +1644,59 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     return NO;
 }
 
+
+- (void)editCustomSearch {
+    YZSettingsController *me = self;
+
+    YZDialog *dialog = [YZDialog
+        dialogWithTitle:YZT(@"Своя поисковая система")
+        message:YZT(@"Введите URL с одним %s. Пустое поле возвращает стандартный поиск.")
+        cancelTitle:YZT(@"Отмена")
+        confirmTitle:YZT(@"Готово")
+        destructive:NO
+        handler:^(NSInteger answer, NSArray *texts) {
+            if (answer != 1)
+                return;
+
+            NSString *typed =
+                [texts count] ? [texts objectAtIndex:0] : @"";
+
+            if (![YZSettings setCustomSearchTemplate:typed]) {
+                YZDialog *error = [YZDialog
+                    dialogWithTitle:YZT(@"Ошибка")
+                    message:YZT(@"Нужен корректный HTTP или HTTPS URL с одним %s.")
+                    cancelTitle:nil
+                    confirmTitle:YZT(@"Готово")
+                    destructive:NO
+                    handler:nil];
+
+                [error showInView:[me dialogHost]];
+                return;
+            }
+
+            [me changed];
+
+            UIViewController *top =
+                me.navigationController.topViewController;
+
+            if ([top isKindOfClass:[YZChoiceController class]]) {
+                YZChoiceController *shown = (YZChoiceController *)top;
+                [me fillChoice:shown kind:YZRowSearchEngine];
+                [shown.tableView reloadData];
+            }
+        }];
+
+    [dialog setFieldPlaceholders:
+        [NSArray arrayWithObject:@"https://example.org/search?q=%s"]
+        secureIndex:-1];
+
+    [dialog setFieldTexts:
+        [NSArray arrayWithObject:
+            [YZSettings customSearchTemplate] ?: @""]];
+
+    [dialog showInView:[self dialogHost]];
+}
+
 - (void)pushChoice:(YZRow)kind {
     YZSettingsController *me = self;
     YZChoiceController *choice = [[YZChoiceController alloc] initWithTitle:@"" options:[NSArray array] selected:0 choose:^(NSInteger index) {
@@ -2257,7 +1707,13 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
         case YZRowBarLayout: [YZSettings setBarLayout:(YZBarLayout)index]; break;
         case YZRowTabsLayout: [YZSettings setTabsLayout:(YZTabsLayout)index]; break;
         case YZRowMascot: [YZSettings setMascot:(YZMascot)index]; break;
-        case YZRowSearchEngine: [YZSettings setSearchEngine:(yozora_search_engine)index]; break;
+        case YZRowSearchEngine:
+            if (index >= (NSInteger)[YZEngineNames() count]) {
+                [me editCustomSearch];
+                return;
+            }
+            [YZSettings setSearchEngine:(yozora_search_engine)index];
+            break;
         case YZRowDesktopSite: [YZSettings setDesktopSite:index == 1]; break;
         case YZRowUserAgent:
             // the text of one's own opens a card, it calls changed when the person confirms
@@ -2411,18 +1867,8 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     case YZRowAppIcons:
         // the tiles take the taps
         break;
-    case YZRowAccent: {
-        YZAccentController *accent = [[YZAccentController alloc] initWithChanged:^{ [me changed]; }];
-        [self.navigationController pushViewController:accent animated:YES];
-        [accent release];
-        break;
-    }
-    case YZRowPrivateAccent: {
-        YZAccentController *accent = [[YZAccentController alloc] initPrivateWithChanged:^{ [me changed]; }];
-        [self.navigationController pushViewController:accent animated:YES];
-        [accent release];
-        break;
-    }
+    case YZRowAccent: break;
+    case YZRowPrivateAccent: break;
     case YZRowAdblockRules: {
         YZAdblockController *rules = [[YZAdblockController alloc] init];
         [self.navigationController pushViewController:rules animated:YES];
@@ -2445,18 +1891,6 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
         YZCertificatesController *certificates = [[YZCertificatesController alloc] init];
         [self.navigationController pushViewController:certificates animated:YES];
         [certificates release];
-        break;
-    }
-    case YZRowPasswords: {
-        // the list shows every password, so the owner is asked first where the system can ask
-        UINavigationController *navigation = self.navigationController;
-        [YZPasswordsController unlockThen:^(BOOL unlocked) {
-            if (!unlocked || navigation.topViewController != self)
-                return;
-            YZPasswordsController *passwords = [[YZPasswordsController alloc] init];
-            [navigation pushViewController:passwords animated:YES];
-            [passwords release];
-        }];
         break;
     }
     case YZRowSitePermissions: {
@@ -2486,20 +1920,6 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     case YZRowClearSiteData:
         [self confirmClearSiteData];
         break;
-    case YZRowUpdate: {
-        YZUpdateController *update = [[YZUpdateController alloc] init];
-        update.openPage = ^{ [_settingsDelegate settingsController:self openAddress:YZReleasePageAddress]; };
-        [self.navigationController pushViewController:update animated:YES];
-        [update release];
-        break;
-    }
-    case YZRowAbout: {
-        YZAboutController *about = [[YZAboutController alloc] init];
-        about.openAddress = ^(NSString *address) { [_settingsDelegate settingsController:self openAddress:address]; };
-        [self.navigationController pushViewController:about animated:YES];
-        [about release];
-        break;
-    }
     default:
         break;
     }
@@ -2515,7 +1935,6 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
 @synthesize tints = _tints;
 @synthesize bareMarks = _bareMarks;
 @synthesize selected = _selected;
-@synthesize mascotPreview = _mascotPreview;
 @synthesize locked = _locked;
 @synthesize lockedMessages = _lockedMessages;
 @synthesize refill = _refill;
@@ -2535,7 +1954,6 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     [YZCrash noteLifecycle:@"dealloc" object:self];
     [_barFill removeFromSuperview];
     [_barFill release];
-    [_preview release];
     [_heading release];
     [_titles release];
     [_locked release];
@@ -2556,21 +1974,7 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     [_barFill attachToScrollView:self.tableView controller:self];
     YZInstallBarTitle(self, _heading, self, @selector(back));
     self.tableView.tableHeaderView = nil;
-    if (_mascotPreview) {
-        // the footer is set once and again only for a new width: setting it on every choice rebuilt the layout of the table under the preview
-        CGFloat width = self.tableView.bounds.size.width;
-        if (!_preview) {
-            _preview = [[YZMascotPreview alloc] initWithMascot:(YZMascot)_selected];
-            _preview.frame = CGRectMake(0, 0, width, [YZMascotPreview preferredHeight]);
-            self.tableView.tableFooterView = _preview;
-        } else if (fabs(_preview.frame.size.width - width) > 0.5) {
-            _preview.frame = CGRectMake(0, 0, width, [YZMascotPreview preferredHeight]);
-            self.tableView.tableFooterView = _preview;
-        }
-        [_preview applyTheme];
-    } else {
-        self.tableView.tableFooterView = nil;
-    }
+    self.tableView.tableFooterView = nil;
 }
 
 - (void)viewDidLoad {
@@ -2635,8 +2039,11 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     if (!cell)
         cell = [[[YZSettingsCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"YZChoice"] autorelease];
     // the chosen option is a plate in its own color (the accent, or the brand of an engine), not a check mark
+    BOOL chistoNativeSearch =
+        [_heading isEqualToString:YZT(@"Поисковая система")];
+
     UIColor *plate = nil;
-    if (path.row == _selected) {
+    if (path.row == _selected && !chistoNativeSearch) {
         id tint = path.row < (NSInteger)[_tints count] ? [_tints objectAtIndex:path.row] : nil;
         plate = YZMixColors([YZTheme cardColor], [tint isKindOfClass:[UIColor class]] ? tint : [YZTheme accentColor], [YZTheme isClassic] ? 0.45f : ([YZTheme isDark] ? 0.38f : 0.3f));
     }
@@ -2646,6 +2053,12 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     // the address under a name is a half-seen line
     cell->detail.textColor = [[YZTheme subtleTextColor] colorWithAlphaComponent:0.7f];
     cell->toggle.hidden = YES;
+
+    cell.accessoryType =
+        chistoNativeSearch && path.row == _selected
+        ? UITableViewCellAccessoryCheckmark
+        : UITableViewCellAccessoryNone;
+
     [cell setLocked:[self lockedAt:path.row]];
     return cell;
 }
@@ -2662,20 +2075,6 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     if (path.row == _selected)
         return;
     _selected = path.row;
-    if (_mascotPreview) {
-        // the preview and the chosen plate answer first. the app takes the new mascot on the next turn of the run loop: the pages
-        // behind this screen are styled again then, and doing that inside the touch held the fade back
-        [_preview showMascot:(YZMascot)_selected];
-        [self.tableView reloadData];
-        NSInteger chosen = path.row;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (_choose)
-                _choose(chosen);
-            if (_refill)
-                _refill(self);
-        });
-        return;
-    }
     if (_choose)
         _choose(path.row);
     if (_refill)
@@ -2738,10 +2137,13 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     _sample.numberOfLines = 0;
     _sample.lineBreakMode = YZLineBreakWordWrapping;
     [_card addSubview:_sample];
-    _track = [[YZAccentTrack alloc] initWithFrame:CGRectZero];
-    _track.spokenName = YZT(@"Размер текста");
+    _track = [[UISlider alloc] initWithFrame:CGRectZero];
+    _track.minimumValue = 0.0f;
+    _track.maximumValue = 1.0f;
+    _track.continuous = YES;
+    _track.accessibilityLabel = YZT(@"Размер текста");
     [_track addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
-    [_track addTarget:self action:@selector(commit) forControlEvents:UIControlEventTouchUpInside];
+    [_track addTarget:self action:@selector(commit) forControlEvents:(UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel)];
     [_scroll addSubview:_track];
     _low = [[UILabel alloc] initWithFrame:CGRectZero];
     _low.backgroundColor = [UIColor clearColor];
@@ -2768,7 +2170,7 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     _value.text = [NSString stringWithFormat:@"%d%%", (int)_percent];
     // the sample is set at the size of a page, not scaled again by the text size of the interface
     _sample.font = [UIFont systemFontOfSize:round(16.0f * _percent / 100.0f * 2) / 2];
-    _track.fraction = (float)(_percent - YZTextZoomMin) / (YZTextZoomMax - YZTextZoomMin);
+    _track.value = (float)(_percent - YZTextZoomMin) / (YZTextZoomMax - YZTextZoomMin);
     [self.view setNeedsLayout];
 }
 
@@ -2783,8 +2185,9 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
     _value.textColor = [YZTheme accentColor];
     _sample.text = YZT(@"Так страницы выглядят при выбранном размере текста. Быстрая бурая лиса прыгает через ленивую собаку.");
     _sample.textColor = [YZTheme textColor];
-    [_track setColors:[NSArray arrayWithObjects:YZMixColors([YZTheme cardColor], [YZTheme accentColor], 0.3f), [YZTheme accentColor], nil]];
-    [_track setHandleColor:[YZTheme accentColor]];
+    _track.minimumTrackTintColor = [UIColor whiteColor];
+    _track.maximumTrackTintColor = [UIColor darkGrayColor];
+    _track.thumbTintColor = [UIColor whiteColor];
     _low.font = [YZTheme systemFontOfSize:13];
     _low.textColor = [YZTheme subtleTextColor];
     _low.text = [NSString stringWithFormat:@"%d%%", YZTextZoomMin];
@@ -2829,13 +2232,13 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
 
 // the card follows the finger, the setting is taken when the finger is lifted
 - (void)moved {
-    _percent = [self percentForFraction:_track.fraction];
+    _percent = [self percentForFraction:_track.value];
     _value.text = [NSString stringWithFormat:@"%d%%", (int)_percent];
     _sample.font = [UIFont systemFontOfSize:round(16.0f * _percent / 100.0f * 2) / 2];
 }
 
 - (void)commit {
-    _percent = [self percentForFraction:_track.fraction];
+    _percent = [self percentForFraction:_track.value];
     [YZSettings setTextZoom:_percent];
     if (_changed)
         _changed();
@@ -2854,218 +2257,3 @@ static NSString *YZUserAgentProblem(yozora_user_agent_status status) {
 @end
 
 // the app screen: the sticker card, name, version from the bundle, a line about it and the links
-
-@implementation YZAboutController
-
-@synthesize openAddress = _openAddress;
-
-- (id)init {
-    self = [super initWithStyle:UITableViewStylePlain];
-    return self;
-}
-
-- (void)dealloc {
-    [YZCrash noteLifecycle:@"dealloc" object:self];
-    [_barFill removeFromSuperview];
-    [_barFill release];
-    [_hero release];
-    [_openAddress release];
-    [super dealloc];
-}
-
-- (NSString *)versionText {
-    NSString *version = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    if (![version length])
-        version = [[NSBundle mainBundle] objectForInfoDictionaryKey:(NSString *)kCFBundleVersionKey];
-    return [NSString stringWithFormat:@"v%@", version ? version : @"?"];
-}
-
-// the card is made for the width of the table
-- (UIView *)makeHero:(CGFloat)width {
-    CGFloat cardWidth = MIN((CGFloat)520, width - 32);
-    UIView *host = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 100)] autorelease];
-    // the card of the classic design is the lit plate of the system tinted for the theme, with its outline and gloss
-    YZPlateView *card = [[[YZPlateView alloc] initWithFrame:CGRectZero] autorelease];
-    card.sheetCornersInModern = YES;
-    [card applyTheme];
-    [host addSubview:card];
-    CGFloat inner = cardWidth - 48;
-    CGFloat y = 28;
-    UIImageView *sticker = [[[UIImageView alloc] initWithImage:[YZTheme mascotImage:@"sticker"]] autorelease];
-    sticker.contentMode = UIViewContentModeScaleAspectFit;
-    sticker.frame = CGRectMake((cardWidth - 144) / 2, y, 144, 144);
-    [card addSubview:sticker];
-    _hero = [sticker retain];
-    y += 144 + 12;
-    UILabel *name = [[[UILabel alloc] initWithFrame:CGRectMake(24, y, inner, 42)] autorelease];
-    name.text = @"Yozora";
-    name.font = [YZTheme isClassic] ? [UIFont boldSystemFontOfSize:32] : [YZTheme boldSystemFontOfSize:32];
-    name.textColor = [YZTheme textColor];
-    name.textAlignment = YZTextAlignmentCenter;
-    name.backgroundColor = [UIColor clearColor];
-    [card addSubview:name];
-    y += 46;
-    // the version in a pill of the accent: flat in the modern design, a lit key of the system with white stamped text in the classic one
-    UILabel *version = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
-    version.text = [self versionText];
-    version.font = [YZTheme boldSystemFontOfSize:13];
-    version.textAlignment = YZTextAlignmentCenter;
-    CGFloat pill = MIN(inner, YZTextSize(version.text, version.font).width + 28);
-    if ([YZTheme isClassic]) {
-        UIView *chip = [[[UIView alloc] initWithFrame:CGRectMake((cardWidth - pill) / 2, y, pill, 28)] autorelease];
-        [card addSubview:chip];
-        [YZClassic lightView:chip color:[YZClassic barMidColor] radius:8];
-        chip.layer.borderWidth = 1;
-        chip.layer.borderColor = [[UIColor colorWithWhite:0 alpha:0.45f] CGColor];
-        chip.layer.cornerRadius = 8;
-        version.frame = chip.bounds;
-        version.backgroundColor = [UIColor clearColor];
-        version.textColor = [UIColor whiteColor];
-        version.shadowColor = [YZClassic stampColor];
-        version.shadowOffset = CGSizeMake(0, -1);
-        [chip addSubview:version];
-    } else {
-        version.textColor = [YZTheme accentColor];
-        version.backgroundColor = [YZTheme stateColor];
-        version.frame = CGRectMake((cardWidth - pill) / 2, y, pill, 28);
-        version.layer.cornerRadius = 14;
-        version.clipsToBounds = YES;
-        [card addSubview:version];
-    }
-    y += 28 + 16;
-    UILabel *text = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
-    text.text = YZT(@"Современный браузер для iOS 5 и новее на новейшем WebKit.");
-    text.font = [YZTheme systemFontOfSize:15];
-    text.textColor = [YZTheme subtleTextColor];
-    text.textAlignment = YZTextAlignmentCenter;
-    text.numberOfLines = 0;
-    text.lineBreakMode = YZLineBreakWordWrapping;
-    text.backgroundColor = [UIColor clearColor];
-    CGFloat textHeight = YZMeasureHeight(text.text, text.font, inner);
-    text.frame = CGRectMake(24, y, inner, textHeight);
-    [card addSubview:text];
-    y += textHeight + 28;
-    card.frame = CGRectMake(floor((width - cardWidth) / 2), 8, cardWidth, y);
-    host.frame = CGRectMake(0, 0, width, y + 8 + 12);
-    return host;
-}
-
-- (void)restyle {
-    YZStyleTable(self);
-    if (!_barFill)
-        _barFill = [[YZBarFill alloc] initWithFrame:CGRectZero];
-    [_barFill applyTheme];
-    [_barFill attachToScrollView:self.tableView controller:self];
-    YZInstallBarTitle(self, YZT(@"Об Yozora"), self, @selector(back));
-    [_hero release];
-    _hero = nil;
-    self.tableView.tableHeaderView = [self makeHero:self.tableView.bounds.size.width];
-    _heroWidth = self.tableView.bounds.size.width;
-}
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    if ([self respondsToSelector:NSSelectorFromString(@"setWantsFullScreenLayout:")])
-        [self setValue:[NSNumber numberWithBool:YES] forKey:@"wantsFullScreenLayout"];
-}
-
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    [YZCrash note:[NSString stringWithFormat:@"screen %@", NSStringFromClass([self class])]];
-    [self restyle];
-    [self.tableView reloadData];
-}
-
-- (void)viewDidAppear:(BOOL)animated {
-    [super viewDidAppear:animated];
-    // the sticker wobbles in once, like the one of the splash
-    [YZTheme animateEntranceOfView:_hero offset:CGPointMake(0, 18) delay:0.05];
-}
-
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
-    UINavigationBar *bar = self.navigationController.navigationBar;
-    if (bar && [[[UIDevice currentDevice] systemVersion] floatValue] < 7.0f) {
-        CGFloat top = [YZTheme barOverlap:bar];
-        UIEdgeInsets inset = self.tableView.contentInset;
-        if (fabs(inset.top - top) > 0.5) {
-            BOOL atTop = self.tableView.contentOffset.y <= -inset.top + 1;
-            inset.top = top;
-            self.tableView.contentInset = inset;
-            self.tableView.scrollIndicatorInsets = inset;
-            if (atTop)
-                self.tableView.contentOffset = CGPointMake(0, -top);
-        }
-    }
-    // a turn of the device makes the card again for the new width
-    if (fabs(self.tableView.bounds.size.width - _heroWidth) > 0.5) {
-        [_hero release];
-        _hero = nil;
-        self.tableView.tableHeaderView = [self makeHero:self.tableView.bounds.size.width];
-        _heroWidth = self.tableView.bounds.size.width;
-    }
-    YZInstallBarTitle(self, YZT(@"Об Yozora"), self, @selector(back));
-    [_barFill attachToScrollView:self.tableView controller:self];
-}
-
-- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    [_barFill attachToScrollView:scrollView controller:self];
-}
-
-- (void)back { [self.navigationController popViewControllerAnimated:YES]; }
-
-// the engine version is written into Info.plist from the pin of the sources, a test keeps the two equal
-- (NSString *)webKitVersion {
-    NSString *version = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"YozoraWebKitVersion"];
-    if (![version isKindOfClass:[NSString class]] || ![version length]) {
-        NSLog(@"yozora: Info.plist has no YozoraWebKitVersion");
-        return @"?";
-    }
-    return version;
-}
-
-// the links: the title, the address under it
-- (NSArray *)links {
-    return [NSArray arrayWithObjects:
-        [NSArray arrayWithObjects:@"GitHub", @"https://github.com/sqmrak/yozora", @"https://github.com/sqmrak/yozora", [NSNumber numberWithInt:YZIconCode], nil],
-        [NSArray arrayWithObjects:YZT(@"Telegram-канал"), @"@sqmrakdev", @"https://t.me/sqmrakdev", [NSNumber numberWithInt:YZIconShare], nil],
-        // no address: the row shows what it names. the version of the engine is the one this build was made from, `core/source.json`
-        [NSArray arrayWithObjects:@"WebKit", [self webKitVersion], @"", [NSNumber numberWithInt:YZIconCode], nil],
-        [NSArray arrayWithObjects:YZT(@"Официальные тестеры"), YZAboutTesters, @"", [NSNumber numberWithInt:YZIconInfo], nil],
-        nil];
-}
-
-- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return (NSInteger)[[self links] count]; }
-
-- (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
-    NSArray *link = [[self links] objectAtIndex:path.row];
-    return YZRowHeight([link objectAtIndex:0], [link objectAtIndex:1], table.bounds.size.width, YES, NO, [[link objectAtIndex:2] length] > 0);
-}
-
-- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    YZSettingsCell *cell = (YZSettingsCell *)[table dequeueReusableCellWithIdentifier:@"YZLink"];
-    if (!cell)
-        cell = [[[YZSettingsCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"YZLink"] autorelease];
-    NSArray *link = [[self links] objectAtIndex:path.row];
-    YZConfigureCell(cell, [link objectAtIndex:0], [link objectAtIndex:1], (YZIcon)[[link objectAtIndex:3] intValue], nil, YES, NO, NO,
-                    YZPositionOf(path.row, (NSInteger)[[self links] count]), nil, [[link objectAtIndex:2] length] > 0);
-    cell->toggle.hidden = YES;
-    return cell;
-}
-
-- (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
-    [table deselectRowAtIndexPath:path animated:YES];
-    NSString *address = [[[self links] objectAtIndex:path.row] objectAtIndex:2];
-    NSURL *url = [address length] ? [NSURL URLWithString:address] : nil;
-    if (!url)
-        return;
-    // a web address opens in a tab of Yozora, the browser closes this screen first; openURL: would hand it to Safari
-    NSString *scheme = [[url scheme] lowercaseString];
-    BOOL web = [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
-    if (web && _openAddress)
-        _openAddress(address);
-    else
-        [[UIApplication sharedApplication] openURL:url];
-}
-
-@end

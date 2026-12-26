@@ -4,7 +4,7 @@
 #import "YZStrings.h"
 #import "YZMotion.h"
 #import "YZTheme.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import <QuartzCore/QuartzCore.h>
 
 @implementation YZScrollView
@@ -171,7 +171,7 @@ static const CGFloat YZSegmentHeight = 36;
             [_system setTitle:[_titles objectAtIndex:i] forSegmentAtIndex:i];
         _system.selectedSegmentIndex = _selected;
         // ios 7 tints the whole control, ios 5 and 6 the chosen segment, both take the accent of the bars
-        _system.tintColor = [YZClassic barMidColor];
+        _system.tintColor = [UIColor blackColor];
         return;
     }
     self.backgroundColor = [YZTheme fieldColor];
@@ -242,38 +242,33 @@ static const CGFloat YZSegmentHeight = 36;
 }
 @end
 
-static const CGFloat YZToggleWidth = 52;
-static const CGFloat YZToggleHeight = 32;
-static const CGFloat YZToggleThumb = 24;
 
 @implementation YZToggle
 @synthesize on = _on;
 
 + (CGSize)controlSize {
-    if ([YZTheme isFlat])
-        return CGSizeMake(51, 31);
-    return [YZTheme isClassic] ? CGSizeMake(79, 27) : CGSizeMake(YZToggleWidth, YZToggleHeight);
+    UISwitch *control = [[[UISwitch alloc]
+        initWithFrame:CGRectZero] autorelease];
+    return control.bounds.size;
 }
 
 - (id)initWithFrame:(CGRect)frame {
-    (void)frame;
-    self = [super initWithFrame:CGRectMake(0, 0, YZToggleWidth, YZToggleHeight)];
+    CGSize size = [YZToggle controlSize];
+    frame.size = size;
+
+    self = [super initWithFrame:frame];
     if (!self)
         return nil;
-    _track = [[YZGradientView alloc] initWithFrame:self.bounds];
-    _track.userInteractionEnabled = NO;
-    _track.layer.cornerRadius = YZToggleHeight / 2;
-    [self addSubview:_track];
-    _thumb = [[YZGradientView alloc] initWithFrame:CGRectMake(4, (YZToggleHeight - YZToggleThumb) / 2, YZToggleThumb, YZToggleThumb)];
-    _thumb.userInteractionEnabled = NO;
-    _thumb.layer.cornerRadius = YZToggleThumb / 2;
-    [self addSubview:_thumb];
+
     _system = [[UISwitch alloc] initWithFrame:CGRectZero];
-    [_system addTarget:self action:@selector(systemChanged) forControlEvents:UIControlEventValueChanged];
+
+    [_system addTarget:self
+                action:@selector(systemChanged)
+      forControlEvents:UIControlEventValueChanged];
+
     [self addSubview:_system];
-    self.isAccessibilityElement = YES;
-    self.accessibilityTraits = UIAccessibilityTraitButton;
-    [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
+    self.isAccessibilityElement = NO;
+
     [self applyTheme];
     return self;
 }
@@ -283,116 +278,46 @@ static const CGFloat YZToggleThumb = 24;
     return [YZToggle controlSize];
 }
 
-// the system switch takes its own touches, so the control itself takes none while it shows
 - (void)layoutSubviews {
     [super layoutSubviews];
-    _system.frame = CGRectMake(0, 0, 79, 27);
-}
-
-// the thumb is placed on the left and moved by its transform: small when off, full size and 20 points to the right when on
-- (CGAffineTransform)thumbTransform {
-    if ([YZTheme isFlat])
-        return _on ? CGAffineTransformMakeTranslation(20, 0) : CGAffineTransformIdentity;
-    return _on ? CGAffineTransformMakeTranslation(YZToggleWidth - YZToggleHeight, 0) : CGAffineTransformMakeScale(0.667f, 0.667f);
-}
-
-// the colors of the track and the knob for the state. the classic design shows the system switch instead
-- (void)paintParts {
-    YZGradientView *track = (YZGradientView *)_track, *thumb = (YZGradientView *)_thumb;
-    BOOL classic = [YZTheme isClassic];
-    _track.hidden = classic;
-    _thumb.hidden = classic;
-    _system.hidden = !classic;
-    if (classic) {
-        // ios 5 and 6 tint the lit track, ios 7 tints it as well through onTintColor
-        if ([_system respondsToSelector:@selector(setOnTintColor:)])
-            _system.onTintColor = [YZClassic barMidColor];
-        _system.on = _on;
-        return;
-    }
-    if ([YZTheme isFlat]) {
-        // the switch of ios 7 to 12: a white track with a gray rim that fills with the accent, a white knob of 27 with a soft shadow
-        _track.frame = CGRectMake(0, 0, 51, 31);
-        _thumb.bounds = CGRectMake(0, 0, 27, 27);
-        _thumb.center = CGPointMake(15.5f, 15.5f);
-        UIColor *flatTrack = _on ? [YZTheme accentColor] : [YZTheme cardColor];
-        [track setTop:flatTrack bottom:flatTrack];
-        track.layer.cornerRadius = 15.5f;
-        track.layer.borderWidth = _on ? 0 : 1.5f;
-        track.layer.borderColor = [[YZTheme separatorColor] CGColor];
-        [thumb setTop:[UIColor whiteColor] bottom:[UIColor whiteColor]];
-        thumb.layer.cornerRadius = 13.5f;
-        thumb.layer.borderWidth = 0;
-        thumb.layer.shadowColor = [[UIColor blackColor] CGColor];
-        thumb.layer.shadowOpacity = 0.3f;
-        thumb.layer.shadowRadius = 2.5f;
-        thumb.layer.shadowOffset = CGSizeMake(0, 2);
-        return;
-    }
-    _track.frame = CGRectMake(0, 0, YZToggleWidth, YZToggleHeight);
-    _thumb.bounds = CGRectMake(0, 0, YZToggleThumb, YZToggleThumb);
-    _thumb.center = CGPointMake(4 + YZToggleThumb / 2, YZToggleHeight / 2);
-    UIColor *trackColor = _on ? [YZTheme accentColor] : [YZTheme fieldColor];
-    [track setTop:trackColor bottom:trackColor];
-    track.layer.cornerRadius = YZToggleHeight / 2;
-    track.layer.borderWidth = _on ? 0 : 2;
-    track.layer.borderColor = [[YZTheme subtleTextColor] CGColor];
-    UIColor *thumbColor = _on ? [YZTheme surfaceColor] : [YZTheme subtleTextColor];
-    [thumb setTop:thumbColor bottom:thumbColor];
-    thumb.layer.cornerRadius = YZToggleThumb / 2;
-    thumb.layer.borderWidth = 0;
-    thumb.layer.shadowOpacity = 0;
+    _system.center = CGPointMake(
+        CGRectGetMidX(self.bounds),
+        CGRectGetMidY(self.bounds));
 }
 
 - (void)applyTheme {
-    [self paintParts];
-    self.accessibilityValue = _on ? @"1" : @"0";
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    if (![[_thumb.layer animationKeys] count])
-        _thumb.transform = [self thumbTransform];
-    [CATransaction commit];
+    if ([_system respondsToSelector:@selector(setOnTintColor:)])
+        _system.onTintColor = [UIColor colorWithWhite:0.65f alpha:1];
+
+    _system.on = _on;
+    _system.enabled = self.enabled;
 }
 
-- (BOOL)isOn { return _on; }
-- (void)setOn:(BOOL)on { [self setOn:on animated:NO]; }
+- (void)setEnabled:(BOOL)enabled {
+    [super setEnabled:enabled];
+    _system.enabled = enabled;
+}
+
+- (BOOL)isOn {
+    return _on;
+}
+
+- (void)setOn:(BOOL)on {
+    [self setOn:on animated:NO];
+}
 
 - (void)setOn:(BOOL)on animated:(BOOL)animated {
-    if (on == _on && !animated) {
-        [self applyTheme];
-        return;
-    }
+    (void)animated;
     _on = on;
-    self.accessibilityValue = on ? @"1" : @"0";
-    if ([YZTheme isClassic]) {
-        [_system setOn:on animated:animated && self.window != nil];
-        return;
-    }
-    if (animated && self.window) {
-        YZMotionAnimateView(_thumb, [self thumbTransform], 1, YOZORA_MOTION_WOBBLE, 0, nil);
-        [UIView animateWithDuration:0.2 animations:^{ [self paintParts]; }];
-    } else {
-        [self applyTheme];
-    }
-}
-
-- (void)tapped {
-    // a tap on the system switch is its own event, the control sees it as well and must not turn it back
-    if ([YZTheme isClassic])
-        return;
-    [self setOn:!_on animated:YES];
-    [self sendActionsForControlEvents:UIControlEventValueChanged];
+    [_system setOn:on animated:NO];
 }
 
 - (void)systemChanged {
     _on = _system.on;
-    self.accessibilityValue = _on ? @"1" : @"0";
     [self sendActionsForControlEvents:UIControlEventValueChanged];
 }
 
 - (void)dealloc {
-    [_track release];
-    [_thumb release];
     [_system release];
     [super dealloc];
 }
@@ -447,7 +372,7 @@ static const CGFloat YZToggleThumb = 24;
     _label.textAlignment = flat ? YZTextAlignmentCenter : YZTextAlignmentLeft;
     _label.textColor = [YZTheme barInkColor];
     if ([YZTheme isClassic])
-        [YZClassic stampLabel:_label];
+        [YZTheme stampLabel:_label];
     else
         _label.shadowColor = nil;
     // a long name shrinks a little before it is cut, the bar has one row

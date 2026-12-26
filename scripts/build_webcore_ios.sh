@@ -121,7 +121,7 @@ for YOZORA_SLICE in ${yozora_slices}; do
     fi
     python3 -B "${yozora_root}/scripts/build_datachannel.py" "${yozora_build}/${YOZORA_SLICE}/datachannel" "${yozora_jobs}" "${yozora_prefix}" "${yozora_flags}"
     cmake -S "${yozora_source}" -B "${yozora_build}/${YOZORA_SLICE}" -G Ninja \
-        -DCMAKE_TOOLCHAIN_FILE="${yozora_root}/core/IOSToolchain.cmake" -DYOZORA_RTC_BUILD="${yozora_build}/${YOZORA_SLICE}/datachannel" -DPORT=Yozora -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE="${yozora_root}/core/IOSToolchain.cmake" -DYOZORA_RTC_BUILD="${yozora_build}/${YOZORA_SLICE}/datachannel" -DPORT=Yozora -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_SYSROOT="${YOZORA_SLICE_SDK}" -DCMAKE_OSX_ARCHITECTURES="${YOZORA_SLICE}" -DCMAKE_OSX_DEPLOYMENT_TARGET="${YOZORA_SLICE_MIN}" \
         -DCMAKE_CXX_FLAGS="${yozora_flags}" \
         -DCMAKE_CXX_STANDARD_LIBRARIES="\"${yozora_runtime}/lib/libc++.a\" \"${yozora_runtime}/lib/libc++abi.a\"" \
         -DCMAKE_PROJECT_INCLUDE="${yozora_root}/core/WebCoreIOSProbe.cmake" \
@@ -140,7 +140,7 @@ for YOZORA_SLICE in ${yozora_slices}; do
         # meow compiles and links the app itself (YOZORA_BUILD_APP=0): cmake builds only the libraries the app links,
         # and scripts/export_link_line.py then writes the link line cmake computed for the Yozora target
         if [[ "${YOZORA_BUILD_APP:-1}" == 0 ]]; then
-            cmake --build "${yozora_build}/${YOZORA_SLICE}" --target yozora-page yozora-js YozoraCore WebCore JavaScriptCore WTF bmalloc PAL Skia --parallel "${yozora_jobs}"
+            cmake --build "${yozora_build}/${YOZORA_SLICE}" --target YozoraCore WebCore JavaScriptCore WTF bmalloc PAL Skia --parallel "${yozora_jobs}"
         else
             cmake --build "${yozora_build}/${YOZORA_SLICE}" --target yozora-page yozora-js Yozora --parallel "${yozora_jobs}"
         fi
@@ -152,20 +152,24 @@ yozora_libraries=(Skia)
 yozora_probes=(yozora-skia)
 if [[ "${yozora_mode}" == webcore ]]; then
     yozora_libraries+=(WebCore JavaScriptCore WTF bmalloc)
-    yozora_probes+=(yozora-page yozora-js)
+    if [[ "${YOZORA_BUILD_APP:-1}" != 0 ]]; then
+        yozora_probes+=(yozora-page yozora-js)
+    fi
 fi
 for yozora_library in "${yozora_libraries[@]}"; do
     yozora_output="${yozora_build}/universal/lib${yozora_library}.a"
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -create "${yozora_build}/armv7/lib/lib${yozora_library}.a" \
         "${yozora_build}/arm64/lib/lib${yozora_library}.a" -output "${yozora_output}"
-    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" "${yozora_output}" -verify_arch armv7 arm64
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch armv7 "${yozora_output}"
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch arm64 "${yozora_output}"
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -info "${yozora_output}"
     chmod 644 "${yozora_output}"
 done
 for yozora_probe in "${yozora_probes[@]}"; do
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -create "${yozora_build}/armv7/bin/${yozora_probe}" \
         "${yozora_build}/arm64/bin/${yozora_probe}" -output "${yozora_build}/${yozora_probe}"
-    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" "${yozora_build}/${yozora_probe}" -verify_arch armv7 arm64
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch armv7 "${yozora_build}/${yozora_probe}"
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch arm64 "${yozora_build}/${yozora_probe}"
     python3 -B "${yozora_root}/scripts/verify_core_ios.py" "${YOZORA_OTOOL:-${YOZORA_TC}/otool}" \
         "${yozora_build}/${yozora_probe}" "${YOZORA_NM:-${YOZORA_TC}/nm}"
 done

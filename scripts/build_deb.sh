@@ -55,11 +55,11 @@ if [[ -n "${SLICE}" ]]; then
         exit 1
     fi
     if [[ "${SLICE}" == arm64 ]]; then
-        OTHER=com.sqmrak.yozora.armv7
-        FIELDS=$'Package: com.sqmrak.yozora\nName: Yozora (arm64)\nDescription: web browser with an own webkit engine for jailbroken iOS 7 and later, 64-bit devices (arm64)\nDepends: firmware (>= 7.0)'
+        OTHER="ru.checklist2012.chistonet.armv7, com.sqmrak.yozora, com.sqmrak.yozora.armv7"
+        FIELDS=$'Package: ru.checklist2012.chistonet\nName: chistonet (arm64)\nDescription: web browser with an own webkit engine for jailbroken iOS 7 and later, 64-bit devices (arm64)\nDepends: firmware (>= 7.0)'
     else
-        OTHER=com.sqmrak.yozora
-        FIELDS=$'Package: com.sqmrak.yozora.armv7\nName: Yozora (armv7)\nDescription: web browser with an own webkit engine for jailbroken iOS 5 to 10, 32-bit devices and 64-bit ones up to iOS 10 (armv7)\nDepends: firmware (>= 5.0), firmware (<< 11.0)'
+        OTHER="ru.checklist2012.chistonet, com.sqmrak.yozora, com.sqmrak.yozora.armv7"
+        FIELDS=$'Package: ru.checklist2012.chistonet.armv7\nName: chistonet (armv7)\nDescription: web browser with an own webkit engine for jailbroken iOS 5 to 10, 32-bit devices and 64-bit ones up to iOS 10 (armv7)\nDepends: firmware (>= 5.0), firmware (<< 11.0)'
     fi
     # the fields of the slice replace the universal ones, the rest of the control file stays as it is
     { printf '%b\n' "${FIELDS}"; printf 'Conflicts: %s\nReplaces: %s\n' "${OTHER}" "${OTHER}"

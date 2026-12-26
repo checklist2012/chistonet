@@ -26,6 +26,7 @@ bool blocksWebSocket(WebCore::Document&, const WTF::URL& request);
 // previous one
 void documentCommitted(WebCore::Page&, const WTF::URL& document);
 
+void setImageLoadingEnabled(bool);
 void setEnabled(bool);
 bool enabled();
 unsigned long long blockedTotal();

@@ -1020,7 +1020,8 @@ extern "C" int yozora_core_take_media(yozora_core* core, yozora_media_request* r
 {
     if (!core || !request)
         return 0;
-    pthread_mutex_lock(&core->lock);
+    if (pthread_mutex_trylock(&core->lock) != 0)
+        return 0;
     bool found = !core->shared.media.empty();
     if (found) {
         *request = core->shared.media.front();

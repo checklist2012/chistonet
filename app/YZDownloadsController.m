@@ -1,7 +1,7 @@
 #import "YZDownloadsController.h"
 #import "YZCrash.h"
 #import "YZCompat.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZControls.h"
 #import "YZDialog.h"
 #import "YZStrings.h"
@@ -238,7 +238,7 @@ static const CGFloat YZDownloadEmptyHeight = 220;
     link.titleLabel.font = [YZTheme systemFontOfSize:15];
     link.titleLabel.lineBreakMode = YZLineBreakTailTruncation;
     [link setTitle:YZT(@"Папка с файлами: Yozora › Downloads") forState:UIControlStateNormal];
-    [link setTitleColor:[YZTheme isClassic] ? [YZClassic inkColor] : [YZTheme accentColor] forState:UIControlStateNormal];
+    [link setTitleColor:[YZTheme isClassic] ? [UIColor whiteColor] : [YZTheme accentColor] forState:UIControlStateNormal];
     [link setTitleColor:[YZTheme subtleTextColor] forState:UIControlStateHighlighted];
     link.accessibilityLabel = YZT(@"Открыть папку с файлами");
     [link addTarget:self action:@selector(openFolderPressed) forControlEvents:UIControlEventTouchUpInside];

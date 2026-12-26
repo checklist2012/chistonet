@@ -55,7 +55,8 @@ for yozora_probe in yozora-js yozora-js-lifecycle; do
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -create "${yozora_build}/armv7/bin/${yozora_probe}" \
         "${yozora_build}/arm64/bin/${yozora_probe}" -output "${yozora_build}/${yozora_probe}"
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -info "${yozora_build}/${yozora_probe}"
-    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" "${yozora_build}/${yozora_probe}" -verify_arch armv7 arm64
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch armv7 "${yozora_build}/${yozora_probe}"
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch arm64 "${yozora_build}/${yozora_probe}"
     python3 -B "${yozora_root}/scripts/verify_core_ios.py" "${YOZORA_OTOOL:-${YOZORA_TC}/otool}" \
         "${yozora_build}/${yozora_probe}" "${YOZORA_NM:-${YOZORA_TC}/nm}"
 done
@@ -64,7 +65,8 @@ for yozora_library in JavaScriptCore WTF bmalloc; do
     yozora_output="${yozora_build}/lib${yozora_library}.a"
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -create "${yozora_build}/armv7/lib/lib${yozora_library}.a" \
         "${yozora_build}/arm64/lib/lib${yozora_library}.a" -output "${yozora_output}"
-    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" "${yozora_output}" -verify_arch armv7 arm64
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch armv7 "${yozora_output}"
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch arm64 "${yozora_output}"
     chmod 644 "${yozora_output}"
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -info "${yozora_output}"
 done

@@ -25,7 +25,7 @@ typedef enum {
 } YZOverlayRow_t;
 
 static UIFont *YZMonoFont(CGFloat size) {
-    UIFont *font = [UIFont fontWithName:@"JetBrainsMono-Regular" size:size];
+    UIFont *font = [UIFont fontWithName:@"Courier" size:size];
     return font ? font : [UIFont fontWithName:@"Courier" size:size];
 }
 

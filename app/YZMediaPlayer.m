@@ -4,6 +4,7 @@
 #import <CoreMedia/CoreMedia.h>
 #include <dlfcn.h>
 #include <math.h>
+#include <arpa/inet.h>
 
 static const int32_t YZTimescale = 600;
 static const NSTimeInterval YZTimeStep = 0.25;
@@ -40,6 +41,15 @@ static NSUInteger YZSessionHolders;
     BOOL _sentFrame;
     BOOL _displayEvents;
     BOOL _failed;
+    BOOL _audioTracksLoading;
+    BOOL _resumePending;
+    BOOL _hasReportedBuffer;
+    NSInteger _lastReadyState;
+    double _lastReportedTime;
+    double _lastBufferedStart;
+    double _lastBufferedEnd;
+    NSTimeInterval _lastResumeAttempt;
+    CGSize _lastPresentationSize;
     NSUInteger _seekToken;
     unsigned _streamID;
     unsigned _streamGeneration;
@@ -52,7 +62,37 @@ static NSUInteger YZSessionHolders;
 - (void)updateSession;
 - (BOOL)activateSession:(AVAudioSession *)session category:(NSString *)category;
 - (void)applyVolume;
+- (void)resumeIfNeeded;
 @end
+
+
+// Direct AVPlayer access for anonymous media on the local network.
+// External streams and MediaSource retain the existing stream proxy.
+static BOOL YZDirectLocalMedia(NSURL *url,
+                               const yozora_media_request *request) {
+    if (!url || !request)
+        return NO;
+
+    if (![[[url scheme] lowercaseString] isEqualToString:@"http"])
+        return NO;
+
+    if ([url user] || [url password] || request->cookie[0])
+        return NO;
+
+    struct in_addr address;
+
+    const char *host = [[url host] UTF8String];
+
+    if (!host || inet_pton(AF_INET, host, &address) != 1)
+        return NO;
+
+    uint32_t ip = ntohl(address.s_addr);
+
+    return
+        (ip & 0xFF000000U) == 0x0A000000U ||
+        (ip & 0xFFF00000U) == 0xAC100000U ||
+        (ip & 0xFFFF0000U) == 0xC0A80000U;
+}
 
 @implementation YZMediaPlayer
 
@@ -68,6 +108,8 @@ static NSUInteger YZSessionHolders;
     _title = [[NSString stringWithUTF8String:request->title] copy];
     _rate = 1;
     _volume = 1;
+    _lastReadyState = -1;
+    _lastReportedTime = -1;
     // a MediaSource of a page has no address: its stream is made by the core and served by the proxy from memory
     BOOL local = strncmp(request->url, "yozora-hls:", 11) == 0;
     NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:request->url]];
@@ -92,7 +134,18 @@ static NSUInteger YZSessionHolders;
     // the stream goes through the app proxy: it verifies certificates against the app roots and sends the
     // cookie and referer of the page, which the system player does not. when the proxy cannot run (no socket,
     // no roots) the address is played directly
-    NSURL *playURL = local ? url : [[YZStreamProxy shared] proxiedURLForRequest:request stream:&_streamID generation:&_streamGeneration];
+    BOOL directLocal = !local && YZDirectLocalMedia(url, request);
+
+    NSURL *playURL = (local || directLocal)
+        ? url
+        : [[YZStreamProxy shared]
+            proxiedURLForRequest:request
+            stream:&_streamID
+            generation:&_streamGeneration];
+
+    NSLog(@"chistonet-media: player %u transport=%@",
+          _mediaID,
+          local ? @"mse" : directLocal ? @"direct-local" : @"proxy");
     if (!playURL) {
         NSLog(@"yozora: media %u plays %@ without the proxy", _mediaID, [url host]);
         _streamID = 0;
@@ -134,6 +187,20 @@ static NSUInteger YZSessionHolders;
     __block YZMediaPlayer *player = self;
     _timeToken = [[_player addPeriodicTimeObserverForInterval:CMTimeMakeWithSeconds(YZTimeStep, YZTimescale) queue:NULL
                                                    usingBlock:^(CMTime time) { [player tick:CMTimeGetSeconds(time)]; }] retain];
+    // The item may have changed status before KVO registration.
+    // Read its initial state after every observer is installed.
+    if (_item.status == AVPlayerItemStatusReadyToPlay) {
+        [self reportItem];
+    } else if (_item.status == AVPlayerItemStatusFailed) {
+        [self failWithError:_item.error];
+    }
+
+    if (_layer && _displayEvents && !_sentFrame &&
+        [[_layer valueForKey:@"readyForDisplay"] boolValue] && !_shut) {
+        _sentFrame = YES;
+        [self send:YOZORA_MEDIA_FRAME value:0 extra:0];
+    }
+
     return self;
 }
 
@@ -203,12 +270,42 @@ static NSUInteger YZSessionHolders;
 }
 
 - (CALayer *)videoLayer {
-    return _layer;
+    return _shut ? nil : _layer;
 }
 
 - (void)send:(yozora_media_event_kind)kind value:(double)value extra:(double)extra {
-    if (_core)
-        yozora_core_media_event(_core, _mediaID, kind, value, extra);
+    if (!_core || _shut)
+        return;
+
+    if (kind == YOZORA_MEDIA_READY) {
+        NSInteger ready = value != 0;
+
+        if (_lastReadyState == ready)
+            return;
+
+        _lastReadyState = ready;
+    }
+
+    if (kind == YOZORA_MEDIA_TIME) {
+        if (fabs(value - _lastReportedTime) < 0.015)
+            return;
+
+        _lastReportedTime = value;
+    }
+
+    if (kind == YOZORA_MEDIA_BUFFERED) {
+        if (_hasReportedBuffer &&
+            fabs(value - _lastBufferedStart) < 0.05 &&
+            fabs(extra - _lastBufferedEnd) < 0.05)
+            return;
+
+        _hasReportedBuffer = YES;
+        _lastBufferedStart = value;
+        _lastBufferedEnd = extra;
+    }
+
+    yozora_core_media_event(
+        _core, _mediaID, kind, value, extra);
 }
 
 #pragma mark requests
@@ -257,7 +354,16 @@ static NSUInteger YZSessionHolders;
     // a session kept through a pause may have been deactivated by the system while the app was away
     if (held)
         [self appBecameActive:nil];
-    _player.rate = (float)_rate;
+
+    if (_item.status == AVPlayerItemStatusFailed) {
+        [self failWithError:_item.error];
+        return;
+    }
+
+    if (_rate == 1.0)
+        [_player play];
+    else
+        _player.rate = (float)_rate;
 }
 
 - (void)pause {
@@ -269,6 +375,9 @@ static NSUInteger YZSessionHolders;
     if (!isfinite(seconds))
         return;
     _ended = NO;
+    _lastReadyState = -1;
+    _lastReportedTime = -1;
+    _hasReportedBuffer = NO;
     NSUInteger token = ++_seekToken;
     YZMediaPlayer *player = self;
     [_player seekToTime:CMTimeMakeWithSeconds(MAX(seconds, 0), YZTimescale) completionHandler:^(BOOL finished) {
@@ -290,7 +399,40 @@ static NSUInteger YZSessionHolders;
         return;
     }
     float volume = _muted ? 0 : (float)_volume;
-    NSArray *tracks = [_item.asset tracksWithMediaType:AVMediaTypeAudio];
+    AVAsset *asset = _item.asset;
+
+    AVKeyValueStatus status =
+        [asset statusOfValueForKey:@"tracks" error:NULL];
+
+    if (status != AVKeyValueStatusLoaded) {
+        if (!_audioTracksLoading &&
+            (status == AVKeyValueStatusUnknown ||
+             status == AVKeyValueStatusLoading)) {
+
+            _audioTracksLoading = YES;
+
+            [asset loadValuesAsynchronouslyForKeys:
+                [NSArray arrayWithObject:@"tracks"]
+                completionHandler:^{
+
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    _audioTracksLoading = NO;
+
+                    if (!_shut && _item.asset == asset &&
+                        [asset statusOfValueForKey:@"tracks"
+                                             error:NULL] ==
+                            AVKeyValueStatusLoaded) {
+                        [self applyVolume];
+                    }
+                });
+            }];
+        }
+
+        return;
+    }
+
+    NSArray *tracks =
+        [asset tracksWithMediaType:AVMediaTypeAudio];
     if (![tracks count])
         return;
     NSMutableArray *parameters = [NSMutableArray array];
@@ -405,6 +547,44 @@ static NSUInteger YZSessionHolders;
 }
 
 // the length, the size and the first words on buffering, once the item knows what it is
+
+- (void)resumeIfNeeded {
+    if (_resumePending || _shut || _failed ||
+        !_wantPlaying || _ended || _player.rate != 0 ||
+        _item.status != AVPlayerItemStatusReadyToPlay)
+        return;
+
+    _resumePending = YES;
+
+    NSTimeInterval now =
+        [NSDate timeIntervalSinceReferenceDate];
+
+    double delay =
+        MAX(0.0, 0.5 - (now - _lastResumeAttempt));
+
+    dispatch_after(
+        dispatch_time(
+            DISPATCH_TIME_NOW,
+            (int64_t)(delay * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), ^{
+
+        _resumePending = NO;
+
+        if (_shut || _failed || !_wantPlaying ||
+            _ended || _player.rate != 0 ||
+            _item.status != AVPlayerItemStatusReadyToPlay)
+            return;
+
+        _lastResumeAttempt =
+            [NSDate timeIntervalSinceReferenceDate];
+
+        if (_rate == 1.0)
+            [_player play];
+        else
+            _player.rate = (float)_rate;
+    });
+}
+
 - (void)reportItem {
     CMTime length = _item.duration;
     double seconds = CMTIME_IS_NUMERIC(length) ? CMTimeGetSeconds(length) : 0;
@@ -412,23 +592,25 @@ static NSUInteger YZSessionHolders;
     [self reportSize];
     [self applyVolume];
     [self reportBuffer];
+
+    NSLog(@"chistonet-media: player %u ready duration=%.3f",
+          _mediaID, seconds);
+
+    [self resumeIfNeeded];
 }
 
 - (void)reportSize {
     if (_item.status != AVPlayerItemStatusReadyToPlay)
         return;
     CGSize size = _item.presentationSize;
-    if (size.width < 1 || size.height < 1) {
-        NSArray *tracks = [_item.asset tracksWithMediaType:AVMediaTypeVideo];
-        if ([tracks count])
-            size = [[tracks objectAtIndex:0] naturalSize];
-    }
     BOOL known = size.width >= 1 && size.height >= 1;
     // a video that is still at 0 by 0 is told again when the size arrives, sound has no size at all
     if (_layer && !known)
         return;
-    if (_sentSize && !_layer)
+    if (_sentSize && CGSizeEqualToSize(_lastPresentationSize, size))
         return;
+
+    _lastPresentationSize = size;
     _sentSize = YES;
     [self send:YOZORA_MEDIA_SIZE value:known ? size.width : 0 extra:known ? size.height : 0];
     if (known && !_displayEvents && !_sentFrame) {
@@ -450,13 +632,35 @@ static NSUInteger YZSessionHolders;
             break;
         }
     }
-    if (_item.playbackBufferEmpty && _wantPlaying) {
-        [self send:YOZORA_MEDIA_READY value:0 extra:0];
-    } else if (_item.playbackLikelyToKeepUp || _item.playbackBufferFull) {
+    BOOL buffered = NO;
+
+    if (isfinite(position)) {
+        for (NSValue *value in _item.loadedTimeRanges) {
+            CMTimeRange range = [value CMTimeRangeValue];
+            double start = CMTimeGetSeconds(range.start);
+            double end = CMTimeGetSeconds(
+                CMTimeRangeGetEnd(range));
+
+            if (isfinite(start) && isfinite(end) &&
+                position >= start - 0.1 &&
+                end > position + 0.15) {
+                buffered = YES;
+                break;
+            }
+        }
+    }
+
+    BOOL ready =
+        _item.playbackLikelyToKeepUp ||
+        _item.playbackBufferFull ||
+        (buffered && !_item.playbackBufferEmpty);
+
+    if (ready) {
         [self send:YOZORA_MEDIA_READY value:1 extra:0];
-        // before ios 10 a player that ran dry stays stopped when data comes back
-        if (_wantPlaying && _player.rate == 0 && !_ended)
-            _player.rate = (float)_rate;
+
+        [self resumeIfNeeded];
+    } else if (_item.playbackBufferEmpty && _wantPlaying) {
+        [self send:YOZORA_MEDIA_READY value:0 extra:0];
     }
 }
 
@@ -499,7 +703,19 @@ static NSUInteger YZSessionHolders;
     if (_shut)
         return;
     _failed = YES;
-    NSLog(@"yozora: media %u: %@", _mediaID, error);
+    NSLog(@"chistonet-media: player %u failed domain=%@ code=%ld",
+          _mediaID,
+          [error domain],
+          (long)[error code]);
+
+    NSError *underlying =
+        [[error userInfo] objectForKey:NSUnderlyingErrorKey];
+
+    if (underlying) {
+        NSLog(@"chistonet-media: underlying domain=%@ code=%ld",
+              [underlying domain],
+              (long)[underlying code]);
+    }
     int code = 3;
     if ([[error domain] isEqualToString:NSURLErrorDomain])
         code = 2;
@@ -515,10 +731,10 @@ static NSUInteger YZSessionHolders;
     _shut = YES;
     _wantPlaying = NO;
     [self updateSession];
-    if (_streamID) {
-        [[YZStreamProxy shared] releaseStream:_streamID generation:_streamGeneration];
-        _streamID = 0;
-    }
+    unsigned releasedStream = _streamID;
+    unsigned releasedGeneration = _streamGeneration;
+
+    _streamID = 0;
     if (_observing) {
         [_item removeObserver:self forKeyPath:@"status" context:&YZStatusContext];
         [_item removeObserver:self forKeyPath:@"loadedTimeRanges" context:&YZBufferContext];
@@ -545,6 +761,16 @@ static NSUInteger YZSessionHolders;
     _item = nil;
     [_player release];
     _player = nil;
+
+    if (releasedStream) {
+        dispatch_async(
+            dispatch_get_global_queue(
+                DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            [[YZStreamProxy shared]
+                releaseStream:releasedStream
+                generation:releasedGeneration];
+        });
+    }
 }
 
 @end

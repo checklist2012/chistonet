@@ -1,7 +1,6 @@
 #import "YZHomeView.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
-#import "YZBackground.h"
 #import "YZFavicons.h"
 #import "YZMotion.h"
 #import "YZStrings.h"
@@ -101,7 +100,6 @@ static const CGFloat YZTileSide = 16;
     _ground.userInteractionEnabled = NO;
     _contentDirty = YES;
     self.alwaysBounceVertical = YES;
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(iconLoaded:) name:YZFaviconDidLoadNotification object:nil];
     _siteTiles = [[NSMutableArray alloc] init];
     _bookmarkTiles = [[NSMutableArray alloc] init];
     _bookmarksHeading = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -210,7 +208,7 @@ static const CGFloat YZTileSide = 16;
         tile.transform = CGAffineTransformMakeScale(1.12f, 1.12f);
         tile.alpha = 0.94f;
     }];
-    tile.layer.shadowOpacity = 0.3f;
+    tile.layer.shadowOpacity = 0;
 }
 
 // the tile follows the finger, the nearest place of its section takes it and the tiles between slide over by one
@@ -314,12 +312,7 @@ static NSArray *YZArrangedRecords(NSArray *records, NSArray *placed, NSArray *hi
     _contentDirty = YES;
     _builtWidth = 0;
     [self setNeedsLayout];
-    if (!self.window || ![YZTheme animationsEnabled]) {
-        [self layoutIfNeeded];
-        return;
-    }
-    [UIView animateWithDuration:0.32 delay:0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{ [self layoutIfNeeded]; } completion:nil];
+    [self layoutIfNeeded];
 }
 
 // the tiles are filled again, the one that waited for its icon takes it
@@ -331,154 +324,44 @@ static NSArray *YZArrangedRecords(NSArray *records, NSArray *placed, NSArray *hi
 }
 
 // the lettering follows the photo: gray on a light one is hard to read. light above this lightness
-static const CGFloat YZLightPhoto = 0.55f;
 
 - (UIColor *)headingInk {
-    if (_photoInk == 1)
-        return [UIColor colorWithWhite:0.08f alpha:1];
-    return _photoInk == 2 ? [UIColor colorWithWhite:0.98f alpha:1] : [YZTheme textColor];
+    return [YZTheme textColor];
 }
 
 - (UIColor *)captionInk {
-    if (_photoInk == 1)
-        return [UIColor colorWithWhite:0.2f alpha:1];
-    return _photoInk == 2 ? [UIColor colorWithWhite:0.9f alpha:1] : [YZTheme subtleTextColor];
+    return [YZTheme subtleTextColor];
 }
 
 // the tiles and headings take their colors again when the kind of photo changes
-- (void)adaptInkToPicture:(UIImage *)picture {
-    int ink = picture ? ([YZBackground lightnessOfImage:picture] > YZLightPhoto ? 1 : 2) : 0;
-    if (ink == _photoInk)
-        return;
-    _photoInk = ink;
-    _contentDirty = YES;
-    _builtWidth = 0;
-    [self setNeedsLayout];
-}
 
 // a share of the accent laid over the surface, so the gradient keeps the lightness the lettering of the theme was made for
-static UIColor *YZMixedColor(UIColor *surface, UIColor *accent, CGFloat share) {
-    CGFloat s[4], a[4];
-    if (![surface getRed:&s[0] green:&s[1] blue:&s[2] alpha:&s[3]] || ![accent getRed:&a[0] green:&a[1] blue:&a[2] alpha:&a[3]])
-        return surface;
-    return [UIColor colorWithRed:s[0] + (a[0] - s[0]) * share green:s[1] + (a[1] - s[1]) * share blue:s[2] + (a[2] - s[2]) * share alpha:1];
-}
 
-static const CGFloat YZGradientMiddle = 0.45f;
-static const CGPoint YZGradientEnd = { 0.7f, 1 };
 
 // a tint of the accent at the top left, a weaker one in the middle, the plain surface at the end
-static void YZGradientStops(UIColor *stops[3]) {
-    UIColor *surface = [YZTheme surfaceColor], *accent = [YZTheme accentColor];
-    CGFloat strength = [YZTheme isDark] ? 0.34f : 0.42f;
-    stops[0] = YZMixedColor(surface, accent, strength);
-    stops[1] = YZMixedColor(surface, accent, strength * 0.4f);
-    stops[2] = surface;
-}
 
 // the gradient stands behind the page of the modern design that has no photo, from a tint of the accent at the top left to the plain surface
-- (void)applyGradient:(BOOL)shown {
-    if (!shown) {
-        _gradient.hidden = YES;
-        return;
-    }
-    if (!_gradient) {
-        _gradient = [[YZGradientView alloc] initWithFrame:_ground.bounds];
-        _gradient.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        _gradient.userInteractionEnabled = NO;
-        [_ground insertSubview:_gradient atIndex:0];
-    }
-    _gradient.hidden = NO;
-    UIColor *stops[3];
-    YZGradientStops(stops);
-    CAGradientLayer *layer = (CAGradientLayer *)_gradient.layer;
-    layer.colors = [NSArray arrayWithObjects:(id)[stops[0] CGColor], (id)[stops[1] CGColor], (id)[stops[2] CGColor], nil];
-    layer.locations = [NSArray arrayWithObjects:[NSNumber numberWithFloat:0], [NSNumber numberWithFloat:YZGradientMiddle], [NSNumber numberWithFloat:1], nil];
-    layer.startPoint = CGPointZero;
-    layer.endPoint = YZGradientEnd;
-}
 
 // the color of the gradient at a point of the ground: its place along the axis from the top left to the end point, in points, as the layer
 // draws it on a ground that is not square
-- (UIColor *)gradientColorAt:(CGPoint)point {
-    UIColor *stops[3];
-    YZGradientStops(stops);
-    CGSize size = _ground.bounds.size;
-    CGFloat ax = YZGradientEnd.x * size.width, ay = YZGradientEnd.y * size.height, length = ax * ax + ay * ay;
-    CGFloat t = length > 0 ? MIN((CGFloat)1, MAX((CGFloat)0, (point.x * ax + point.y * ay) / length)) : 0;
-    if (t <= YZGradientMiddle)
-        return YZMixedColor(stops[0], stops[1], t / YZGradientMiddle);
-    return YZMixedColor(stops[1], stops[2], (t - YZGradientMiddle) / (1 - YZGradientMiddle));
-}
 
 // the mean color of the top and the bottom rows of the part of the photo that the page shows (it fills the page and is cut at the sides
 // or at the ends), from a copy of 8 by 24 pixels
-static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UIColor **bottom) {
-    CGImageRef image = picture.CGImage;
-    if (!image || view.width < 1 || view.height < 1)
-        return NO;
-    CGFloat iw = CGImageGetWidth(image), ih = CGImageGetHeight(image);
-    if (iw < 1 || ih < 1)
-        return NO;
-    CGFloat vx = 0, vy = 0, vw = iw, vh = ih;
-    if (iw / ih > view.width / view.height) {
-        vw = ih * view.width / view.height;
-        vx = (iw - vw) / 2;
-    } else {
-        vh = iw * view.height / view.width;
-        vy = (ih - vh) / 2;
-    }
-    enum { columns = 8, rows = 24 };
-    uint8_t pixels[columns * rows * 4];
-    memset(pixels, 0, sizeof pixels);
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    CGContextRef context = CGBitmapContextCreate(pixels, columns, rows, 8, columns * 4, space, kCGImageAlphaPremultipliedLast);
-    CGColorSpaceRelease(space);
-    if (!context)
-        return NO;
-    CGFloat sx = columns / vw, sy = rows / vh;
-    // the context counts from the bottom, the first row in memory is the top of the copy
-    CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
-    CGContextDrawImage(context, CGRectMake(-vx * sx, -(ih - vy - vh) * sy, iw * sx, ih * sy), image);
-    CGContextRelease(context);
-    for (int edge = 0; edge < 2; ++edge) {
-        const uint8_t *row = pixels + (edge ? rows - 1 : 0) * columns * 4;
-        unsigned sum[3] = { 0, 0, 0 };
-        for (int x = 0; x < columns; ++x)
-            for (int c = 0; c < 3; ++c)
-                sum[c] += row[x * 4 + c];
-        UIColor *color = [UIColor colorWithRed:sum[0] / (255.0f * columns) green:sum[1] / (255.0f * columns) blue:sum[2] / (255.0f * columns) alpha:1];
-        if (edge)
-            *bottom = color;
-        else
-            *top = color;
-    }
-    return YES;
-}
 
 // taken again when the ground or its size changes, the browser reads them on every frame for the clock of the status bar
 - (void)updateEdgeColors {
-    CGSize size = _ground.bounds.size;
-    _edgeSize = size;
-    UIColor *top = _ground.backgroundColor, *bottom = _ground.backgroundColor;
-    if (_backdrop && !_backdrop.hidden && _backdrop.image) {
-        if (!YZPhotoEdgeColors(_backdrop.image, size, &top, &bottom))
-            NSLog(@"yozora: the edges of the start page photo could not be read");
-    } else if (_gradient && !_gradient.hidden) {
-        top = [self gradientColorAt:CGPointMake(size.width / 2, 0)];
-        bottom = [self gradientColorAt:CGPointMake(size.width / 2, size.height)];
-    }
-    [top retain];
+    _edgeSize = _ground.bounds.size;
+    UIColor *color = [UIColor blackColor];
+
+    [color retain];
     [_topEdgeColor release];
-    _topEdgeColor = top;
-    [bottom retain];
+    _topEdgeColor = color;
+
+    [color retain];
     [_bottomEdgeColor release];
-    _bottomEdgeColor = bottom;
+    _bottomEdgeColor = color;
 }
 
-- (BOOL)wantsGradient {
-    return [YZSettings homeGradient] && ![YZTheme isClassic] && ![YZTheme isFlat] && ![YZTheme isIncognito];
-}
 
 - (UIView *)groundView {
     return _ground;
@@ -492,27 +375,7 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
 
 // the private session keeps the plain surface: its note is set for it
 - (void)applyBackdrop {
-    _ground.backgroundColor = [YZTheme isClassic] ? [YZTheme linenColor] : [YZTheme surfaceColor];
-    UIImage *picture = [YZTheme isIncognito] ? nil : [YZBackground image];
-    [self applyGradient:!picture && [self wantsGradient]];
-    if (!picture) {
-        _backdrop.hidden = YES;
-        _backdrop.image = nil;
-        [self adaptInkToPicture:nil];
-        [self updateEdgeColors];
-        return;
-    }
-    if (!_backdrop) {
-        _backdrop = [[UIImageView alloc] initWithFrame:_ground.bounds];
-        _backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        _backdrop.contentMode = UIViewContentModeScaleAspectFill;
-        _backdrop.clipsToBounds = YES;
-        _backdrop.userInteractionEnabled = NO;
-        [_ground insertSubview:_backdrop atIndex:0];
-    }
-    _backdrop.hidden = NO;
-    _backdrop.image = picture;
-    [self adaptInkToPicture:picture];
+    _ground.backgroundColor = [UIColor blackColor];
     [self updateEdgeColors];
 }
 
@@ -539,27 +402,6 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
 
 - (void)animateContents {
     [self layoutIfNeeded];
-    NSUInteger animated = 0;
-    for (UIView *tile in self.subviews) {
-        if (![tile isKindOfClass:[YZTileButton class]] || tile.hidden || !CGRectIntersectsRect(tile.frame, self.bounds))
-            continue;
-        // the tiles settle on the wobble curve, passing their place a little
-        YZMotionAnimateEnter(tile, CGAffineTransformConcat(CGAffineTransformMakeScale(0.8f, 0.8f), CGAffineTransformMakeTranslation(0, 14)), 0,
-                             YOZORA_MOTION_WOBBLE, MIN((NSTimeInterval)0.16, animated * 0.025));
-        if (++animated == 8)
-            break;
-    }
-    if (!_brandImage.hidden && _brandImage) {
-        YZMotionAnimateEnter(_brandImage, CGAffineTransformMakeScale(0.6f, 0.6f), 0, YOZORA_MOTION_WOBBLE, 0);
-        YZMotionAnimateEnter(_brandGlow, CGAffineTransformMakeScale(0.6f, 0.6f), 0, YOZORA_MOTION_WOBBLE, 0);
-        [YZTheme animateEntranceOfView:_brandName offset:CGPointMake(0, 10) delay:0.05];
-    }
-    if (!_heroDisc.hidden) {
-        YZMotionAnimateEnter(_heroDisc, CGAffineTransformMakeScale(0.5f, 0.5f), 0, YOZORA_MOTION_WOBBLE, 0);
-        YZMotionAnimateEnter(_heroIcon, CGAffineTransformMakeScale(0.4f, 0.4f), 0, YOZORA_MOTION_WOBBLE, 0.06);
-        [YZTheme animateEntranceOfView:_heroTitle offset:CGPointMake(0, 16) delay:0.04];
-        [YZTheme animateEntranceOfView:_heroText offset:CGPointMake(0, 16) delay:0.08];
-    }
 }
 
 - (void)tilePressed:(YZTileButton *)button {
@@ -620,12 +462,12 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
         // the tile is lit like an icon of the old home screen: a toolbar of the system tinted with the color lies under the letter or the icon
         tile->letter.backgroundColor = [UIColor clearColor];
         tile->letter.layer.borderWidth = 0;
-        [YZClassic lightView:tile->square color:tileColor radius:[YZTheme tileRadius]];
+        [YZTheme lightView:tile->square color:tileColor radius:[YZTheme tileRadius]];
         tile->square.layer.borderWidth = 1;
         tile->square.layer.borderColor = [[UIColor colorWithWhite:0 alpha:0.4f] CGColor];
         tile->square.layer.cornerRadius = [YZTheme tileRadius];
     } else {
-        [YZClassic unlightView:tile->square];
+        [YZTheme unlightView:tile->square];
         tile->square.layer.borderWidth = 0;
         tile->letter.backgroundColor = tileColor;
         tile->letter.layer.borderWidth = outlined ? 1 : 0;
@@ -705,13 +547,10 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
     if (!_brandImage) {
         _brandImage = [[UIImageView alloc] initWithImage:[YZTheme mascotImage:@"hero"]];
         _brandImage.contentMode = UIViewContentModeScaleAspectFit;
-        _brandGlow = [[UIImageView alloc] initWithFrame:CGRectZero];
-        _brandGlow.userInteractionEnabled = NO;
-        [self addSubview:_brandGlow];
         [self addSubview:_brandImage];
         // the name is a label of the system, no drawn wordmark
         _brandName = [[UILabel alloc] initWithFrame:CGRectZero];
-        _brandName.text = @"Yozora";
+        _brandName.text = @"chistonet";
         _brandName.font = [UIFont boldSystemFontOfSize:30];
         _brandName.textAlignment = YZTextAlignmentCenter;
         _brandName.backgroundColor = [UIColor clearColor];
@@ -721,12 +560,10 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
     BOOL showName = [YZSettings homeShows:YZHomePartName];
     BOOL showSearch = [YZSettings homeShows:YZHomePartSearch];
     _brandImage.hidden = !showLogo;
-    _brandGlow.hidden = !showLogo || ![YZSettings mascotGlow];
     _brandName.hidden = !showName;
     _brandName.text = [YZSettings homeName];
     _brandName.textColor = [self headingInk];
     // a soft glow of the accent around the mascot: a finished picture behind it, not a shadow cast by its contour
-    _brandGlow.image = [YZTheme glowImageWithColor:[YZTheme accentColor]];
     CGFloat width = self.bounds.size.width;
     // a phone on its side has little height, the picture shrinks before the tiles are pushed off the screen
     CGFloat side = MAX((CGFloat)80, MIN((CGFloat)150, self.bounds.size.height * 0.3f));
@@ -735,8 +572,6 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
     if (showLogo) {
         _brandImage.bounds = CGRectMake(0, 0, side, side);
         _brandImage.center = CGPointMake(width / 2, top + side / 2);
-        _brandGlow.bounds = CGRectMake(0, 0, side * 1.7f, side * 1.7f);
-        _brandGlow.center = _brandImage.center;
         top += side + 10;
     }
     if (showName) {
@@ -776,11 +611,10 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
     _searchBar.hidden = NO;
     _searchBar.frame = CGRectMake(floor((width - barWidth) / 2), top, barWidth, barHeight);
     _searchBar.backgroundColor = [YZTheme addressFieldColor];
-    _searchBar.layer.cornerRadius = [YZTheme isClassic] ? 10 : [YZTheme isFlat] ? 10 : barHeight / 2;
-    _searchBar.layer.shadowOpacity = [YZTheme isFloatingBar] ? ([YZTheme isDark] ? 0.5f : 0.12f) : 0;
-    _searchBar.layer.shadowPath = [[UIBezierPath bezierPathWithRoundedRect:_searchBar.bounds cornerRadius:_searchBar.layer.cornerRadius] CGPath];
-    UIImage *mark = [YZTheme logoNamed:[YZSettings searchEngineLogoName:[YZSettings searchEngine]]];
-    _searchMark.image = mark ? mark : [YZTheme icon:YZIconSearch size:24 color:[YZTheme fieldHintColor]];
+    _searchBar.layer.cornerRadius = 10;
+        _searchBar.layer.shadowOpacity = 0;
+    _searchBar.layer.shadowPath = NULL;
+    _searchMark.image = [YZTheme icon:YZIconSearch size:24 color:[YZTheme fieldHintColor]];
     _searchHint.font = [YZTheme systemFontOfSize:16];
     _searchHint.textColor = [YZTheme fieldHintColor];
     _searchHint.text = YZT(@"Поиск или адрес");
@@ -800,7 +634,6 @@ static BOOL YZPhotoEdgeColors(UIImage *picture, CGSize view, UIColor **top, UICo
     _heroTitle.hidden = !incognito;
     _heroText.hidden = !incognito;
     _brandImage.hidden = incognito;
-    _brandGlow.hidden = incognito || ![YZSettings mascotGlow];
     _brandName.hidden = incognito;
     _searchBar.hidden = incognito;
     if (!incognito)
@@ -949,8 +782,6 @@ static const CGFloat YZPillHeight = 44;
     [_protectedLabel release];
     [_ground removeFromSuperview];
     [_ground release];
-    [_backdrop release];
-    [_gradient release];
     [_topEdgeColor release];
     [_bottomEdgeColor release];
     [_dragTile release];
@@ -958,7 +789,6 @@ static const CGFloat YZPillHeight = 44;
     [_searchBar release];
     [_searchMark release];
     [_searchHint release];
-    [_brandGlow release];
     [_brandImage release];
     [_brandName release];
     [_heroDisc release];

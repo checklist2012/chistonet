@@ -1,5 +1,5 @@
 #import <UIKit/UIKit.h>
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 
 @protocol YZFindBarDelegate;
 

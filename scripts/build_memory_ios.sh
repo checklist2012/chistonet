@@ -68,7 +68,8 @@ for yozora_arch in armv7 arm64; do
 done
 for yozora_probe in yozora-mach-memory yozora-webcore-memory; do
     "${yozora_lipo}" -create "${yozora_build}/armv7/${yozora_probe}" "${yozora_build}/arm64/${yozora_probe}" -output "${yozora_build}/${yozora_probe}"
-    "${yozora_lipo}" "${yozora_build}/${yozora_probe}" -verify_arch armv7 arm64
+    "${yozora_lipo}" -verify_arch armv7 "${yozora_build}/${yozora_probe}"
+    "${yozora_lipo}" -verify_arch arm64 "${yozora_build}/${yozora_probe}"
     "${yozora_lipo}" -info "${yozora_build}/${yozora_probe}"
     python3 -B "${yozora_root}/scripts/verify_core_ios.py" "${yozora_otool}" "${yozora_build}/${yozora_probe}" "${YOZORA_NM:-${yozora_tc}/nm}"
 done

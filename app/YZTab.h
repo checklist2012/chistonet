@@ -1,18 +1,14 @@
 #import <UIKit/UIKit.h>
 #include "yozora_core.h"
-#import "YZTranslation.h"
 
 /* a tab owns its suspended core until the controller takes it back */
 @interface YZTab : NSObject {
     NSString *_identifier;
     NSString *_url;
     NSString *_title;
-    UIImage *_thumbnail;
-    BOOL _thumbnailOnDisk;
     BOOL _isPrivate;
     int _scrollY;
     yozora_core *_suspendedCore;
-    YZTranslation *_translation;
 }
 /* names the stored preview, kept with the tab in the saved list */
 @property(nonatomic, copy) NSString *identifier;
@@ -25,8 +21,6 @@
 @property(nonatomic, assign) BOOL isPrivate;
 /* restored once the reloaded page has finished */
 @property(nonatomic, assign) int scrollY;
-/* what is being done to translate the page of the tab, with the core it belongs to: it lives as long as that core does */
-@property(nonatomic, retain) YZTranslation *translation;
 - (BOOL)isBlank;
 /* the memory copy of the preview goes, the stored one stays and is read again when the tray asks for it */
 - (void)dropThumbnailFromMemory;

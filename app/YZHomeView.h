@@ -16,16 +16,13 @@
     // gives it the whole screen
     UIView *_ground;
     // the photo of the person on the ground
-    UIImageView *_backdrop;
     // lettering over a photo: 0 the colors of the theme, 1 dark over a light photo, 2 light over a dark one
-    int _photoInk;
     // the picture and the name at the top of the start page
     UIImageView *_brandImage;
     // the pill at the end of the page that says the blocker is on, as the start page of Firefox does
     UIView *_protectedPill;
     UIImageView *_protectedIcon;
     UILabel *_protectedLabel;
-    UIImageView *_brandGlow;
     UILabel *_brandName;
     // the search line under the name: a tap opens the address field
     UIButton *_searchBar;
@@ -37,7 +34,6 @@
     UILabel *_heroTitle;
     UILabel *_heroText;
     // the gradient of the accent on the ground in the modern design when no photo is set
-    UIView *_gradient;
     // the colors at the top and the bottom edge of the ground, for the clock of the status bar, and the size they were taken at
     UIColor *_topEdgeColor;
     UIColor *_bottomEdgeColor;

@@ -1,5 +1,5 @@
 #import "YZLogController.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCrash.h"
 #import "YZCompat.h"
 #import "YZControls.h"
@@ -21,7 +21,7 @@ static const CGFloat YZLogPillHeight = 32;
 static const CGFloat YZLogFilterHeight = 6 + 32 + 6 + 32 + 6;
 
 static UIFont *YZLogFont(CGFloat size) {
-    UIFont *font = [UIFont fontWithName:@"JetBrainsMono-Regular" size:size];
+    UIFont *font = [UIFont fontWithName:@"Courier" size:size];
     return font ? font : [UIFont fontWithName:@"Courier" size:size];
 }
 
@@ -71,7 +71,7 @@ static UIFont *YZLogFont(CGFloat size) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.frame = CGRectMake(0, 0, 44, 44);
     button.tag = icon;
-    [YZClassic styleGlyphKey:button icon:icon size:22 modernRadius:22];
+    [YZTheme styleGlyphKey:button icon:icon size:22 modernRadius:22];
     button.accessibilityLabel = label;
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     YZMotionAttachBounce(button, 0.06f);
@@ -140,7 +140,7 @@ static UIFont *YZLogFont(CGFloat size) {
     _titleLabel.textColor = [YZTheme textColor];
     _subtitleLabel.textColor = [YZTheme subtleTextColor];
     for (UIButton *button in [NSArray arrayWithObjects:_copy, _clear, nil]) {
-        [YZClassic styleGlyphKey:button icon:(YZIcon)button.tag size:22 modernRadius:22];
+        [YZTheme styleGlyphKey:button icon:(YZIcon)button.tag size:22 modernRadius:22];
     }
     [_table reloadData];
     [_sources applyTheme];

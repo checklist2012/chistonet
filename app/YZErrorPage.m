@@ -1,5 +1,5 @@
 #import "YZErrorPage.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZStrings.h"
 #import "YZTheme.h"
@@ -61,7 +61,7 @@
         case YOZORA_PAGE_ERROR_INTERRUPTED: _detail.text = YZT(@"Соединение было прервано. Проверьте подключение и попробуйте ещё раз."); break;
         default: _detail.text = YZT(@"Не удалось загрузить страницу. Попробуйте ещё раз."); break;
     }
-    [YZClassic styleKey:_retry color:[YZTheme isClassic] ? [YZClassic barMidColor] : [YZTheme accentColor] radius:9 modernRadius:22];
+    [YZTheme styleKey:_retry color:[YZTheme isClassic] ? [UIColor blackColor] : [YZTheme accentColor] radius:9 modernRadius:22];
     if (![YZTheme isClassic])
         [_retry setTitleColor:[YZTheme surfaceColor] forState:UIControlStateNormal];
     [_retry setTitle:YZT(@"Повторить") forState:UIControlStateNormal];

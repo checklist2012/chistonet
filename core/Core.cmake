@@ -22,7 +22,6 @@ function(yozora_add_core)
         "${yozora_root}/core/core/YozoraNotifications.cpp"
         "${yozora_root}/core/core/YozoraSites.cpp"
         "${yozora_root}/core/core/YozoraAdblock.cpp"
-        "${yozora_root}/core/core/YozoraTranslate.cpp"
         "${yozora_root}/core/core/YozoraPageTools.cpp"
         "${yozora_root}/core/core/YozoraUserscripts.cpp"
         "${yozora_root}/core/yozora_types.c"
@@ -52,7 +51,7 @@ function(yozora_add_core)
         "${yozora_root}/core/yozora_httpcache.c"
         "${yozora_root}/core/yozora_keys.c"
         "${yozora_root}/core/yozora_motion.c"
-        "${yozora_root}/core/yozora_zoom.c" "${yozora_root}/core/yozora_debug.c" "${yozora_root}/core/yozora_translate.c" "${yozora_root}/core/yozora_transfer.c" "${yozora_root}/core/yozora_color.c" "${yozora_root}/core/yozora_render_plan.c" "${yozora_root}/core/yozora_signin.c")
+        "${yozora_root}/core/yozora_zoom.c" "${yozora_root}/core/yozora_debug.c" "${yozora_root}/core/yozora_transfer.c" "${yozora_root}/core/yozora_color.c" "${yozora_root}/core/yozora_render_plan.c" "${yozora_root}/core/yozora_signin.c")
     if (CMAKE_SYSTEM_NAME STREQUAL "iOS")
         target_include_directories(YozoraCore PRIVATE "${yozora_root}/core/darwin")
         target_compile_definitions(YozoraCore PRIVATE $<$<COMPILE_LANGUAGE:C>:YOZORA_DARWIN=1>)
@@ -65,7 +64,7 @@ function(yozora_add_core)
     endif ()
     # glibc 2.43 declares memchr and strchr with _Generic, which -pedantic reports in C99 mode on the host
     set_source_files_properties("${yozora_root}/core/yozora_types.c" "${yozora_root}/core/yozora_navigation.c"
-        "${yozora_root}/core/yozora_store.c" "${yozora_root}/core/yozora_address.c" "${yozora_root}/core/yozora_useragent.c" "${yozora_root}/core/yozora_userscript.c" "${yozora_root}/core/yozora_userscripts.c" "${yozora_root}/core/yozora_pagesave.c" "${yozora_root}/core/yozora_dns.c" "${yozora_root}/core/yozora_accent.c" "${yozora_root}/core/yozora_playlist.c" "${yozora_root}/core/yozora_icons.c" "${yozora_root}/core/yozora_mp4.c" "${yozora_root}/core/yozora_ts.c" "${yozora_root}/core/yozora_hls.c" "${yozora_root}/core/yozora_release.c" "${yozora_root}/core/yozora_log.c" "${yozora_root}/core/yozora_stream_proxy.c" "${yozora_root}/core/yozora_blocklist.c" "${yozora_root}/core/yozora_filter.c" "${yozora_root}/core/yozora_sitegrants.c" "${yozora_root}/core/yozora_budget.c" "${yozora_root}/core/yozora_httpcache.c" "${yozora_root}/core/yozora_keys.c" "${yozora_root}/core/yozora_motion.c" "${yozora_root}/core/yozora_zoom.c" "${yozora_root}/core/yozora_debug.c" "${yozora_root}/core/yozora_translate.c" "${yozora_root}/core/yozora_transfer.c" "${yozora_root}/core/yozora_color.c" "${yozora_root}/core/yozora_render_plan.c" "${yozora_root}/core/yozora_signin.c" "${yozora_root}/core/yozora_icon_environment.c" PROPERTIES COMPILE_OPTIONS "-std=c99;-Wall;-Wextra;-Werror;-pedantic;-Wno-c11-extensions")
+        "${yozora_root}/core/yozora_store.c" "${yozora_root}/core/yozora_address.c" "${yozora_root}/core/yozora_useragent.c" "${yozora_root}/core/yozora_userscript.c" "${yozora_root}/core/yozora_userscripts.c" "${yozora_root}/core/yozora_pagesave.c" "${yozora_root}/core/yozora_dns.c" "${yozora_root}/core/yozora_accent.c" "${yozora_root}/core/yozora_playlist.c" "${yozora_root}/core/yozora_icons.c" "${yozora_root}/core/yozora_mp4.c" "${yozora_root}/core/yozora_ts.c" "${yozora_root}/core/yozora_hls.c" "${yozora_root}/core/yozora_release.c" "${yozora_root}/core/yozora_log.c" "${yozora_root}/core/yozora_stream_proxy.c" "${yozora_root}/core/yozora_blocklist.c" "${yozora_root}/core/yozora_filter.c" "${yozora_root}/core/yozora_sitegrants.c" "${yozora_root}/core/yozora_budget.c" "${yozora_root}/core/yozora_httpcache.c" "${yozora_root}/core/yozora_keys.c" "${yozora_root}/core/yozora_motion.c" "${yozora_root}/core/yozora_zoom.c" "${yozora_root}/core/yozora_debug.c" "${yozora_root}/core/yozora_transfer.c" "${yozora_root}/core/yozora_color.c" "${yozora_root}/core/yozora_render_plan.c" "${yozora_root}/core/yozora_signin.c" "${yozora_root}/core/yozora_icon_environment.c" PROPERTIES COMPILE_OPTIONS "-std=c99;-Wall;-Wextra;-Werror;-pedantic;-Wno-c11-extensions")
     if (NOT ENABLE_WEBASSEMBLY)
         # JavaScriptCore has no WebAssembly on armv7 (nor in the host trees), core/wasm answers for it and
         # core/core/yozora_wasm_api.js is the page api. the arm64 slice built with YOZORA_WASM=ON keeps the
@@ -81,10 +80,6 @@ function(yozora_add_core)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${yozora_root}/core/core/yozora_wasm_api.js")
         set(yozora_wasm_engine ON)
     endif ()
-    # the translation library is a javascript file, read at configure time into a raw string literal that YozoraTranslate.cpp includes
-    file(READ "${yozora_root}/core/core/yozora_translate.js" yozora_translate_js)
-    file(WRITE "${CMAKE_BINARY_DIR}/yozora_translate_script.inc" "R\"YZJS(${yozora_translate_js})YZJS\"")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${yozora_root}/core/core/yozora_translate.js")
     # reader mode and saving a page: Readability (Apache 2.0, core/core/yozora_readability.js) and the two scripts that use it, the same way
     foreach (yozora_tool_script readability reader snapshot gamepad rtc rtc_media)
         file(READ "${yozora_root}/core/core/yozora_${yozora_tool_script}.js" yozora_tool_js)
@@ -170,8 +165,6 @@ function(yozora_add_core)
             "${yozora_root}/app/YZHomeView.m"
             "${yozora_root}/app/YZErrorPage.m"
             "${yozora_root}/app/YZTabsView.m"
-            "${yozora_root}/app/YZTabPager.m"
-            "${yozora_root}/app/YZTabStack.m"
             "${yozora_root}/app/YZMenuView.m"
             "${yozora_root}/app/YZListController.m"
             "${yozora_root}/app/YZDownloadsController.m"
@@ -180,20 +173,14 @@ function(yozora_add_core)
             "${yozora_root}/app/YZStrings.m"
             "${yozora_root}/app/YZLocation.m"
             "${yozora_root}/app/YZVideoController.m"
-            "${yozora_root}/app/YZAccentEditor.m"
-            "${yozora_root}/app/YZTintPicker.m"
-            "${yozora_root}/app/YZMascotPreview.m"
             "${yozora_root}/app/YZWaveSeekBar.m"
             "${yozora_root}/app/YZPlayerViews.m"
             "${yozora_root}/app/YZStreamProxy.m"
-            "${yozora_root}/app/YZUpdate.m"
-            "${yozora_root}/app/YZUpdateUI.m"
             "${yozora_root}/app/YZMediaPlayer.m"
             "${yozora_root}/app/YZFindBar.m"
             "${yozora_root}/app/YZSheets.m"
             "${yozora_root}/app/YZDialog.m"
             "${yozora_root}/app/YZErrorPopup.m"
-            "${yozora_root}/app/YZShape.m"
             "${yozora_root}/app/YZLog.m"
             "${yozora_root}/app/YZCrash.m"
             "${yozora_root}/app/YZLogController.m"
@@ -203,15 +190,10 @@ function(yozora_add_core)
             "${yozora_root}/app/YZCertificatesController.m"
             "${yozora_root}/app/YZAdblockController.m"
             "${yozora_root}/app/YZDebugOverlay.m"
-            "${yozora_root}/app/YZTranslation.m"
-            "${yozora_root}/app/YZTranslateBar.m"
-            "${yozora_root}/app/YZTranslateSheet.m"
             "${yozora_root}/app/YZColorPicker.m"
             "${yozora_root}/app/YZSplashController.m"
             "${yozora_root}/app/YZTabStrip.m"
-            "${yozora_root}/app/YZPasswords.m"
-            "${yozora_root}/app/YZPasswordsController.m"
-            "${yozora_root}/core/yozora_password.c")
+            )
         target_compile_options(Yozora PRIVATE -fno-objc-arc -Wall -Wextra -Werror)
         target_link_libraries(Yozora PRIVATE YozoraCore "-framework UIKit" "-framework QuartzCore" "-framework AVFoundation" "-framework CoreVideo" "-framework CoreMedia" "-framework CoreGraphics" "-framework Foundation" "-framework CoreLocation" "-framework Security" "-lobjc")
         target_link_options(Yozora PRIVATE "LINKER:-dead_strip")
@@ -221,8 +203,6 @@ function(yozora_add_core)
             "${yozora_root}/app/YZErrorPage.m"
             "${yozora_root}/app/YZStore.m"
             "${yozora_root}/app/YZTabsView.m"
-            "${yozora_root}/app/YZTabPager.m"
-            "${yozora_root}/app/YZTabStack.m"
             "${yozora_root}/app/YZTab.m"
             "${yozora_root}/app/YZTheme.m"
             "${yozora_root}/app/YZMotion.m"

@@ -76,6 +76,7 @@ typedef struct {
        claims. the interface takes them with yozora_core_take_external. 0 leaves every navigation to the page, the
        headless runner never has an interface to answer. the interface turns it on */
     int external_links;
+    int load_images;
 } yozora_options;
 /* applies at once to open pages and later ones. defaults: scripts on, 100 percent, cookies of all sites,
    motion as sites want, web fonts loaded, WebGL on */
@@ -218,17 +219,9 @@ int yozora_core_take_console(yozora_core *core, char *line, size_t capacity);
 /* returns 1 once for each top-level document that finished loading */
 int yozora_core_take_visit(yozora_core *core, yozora_record *visit);
 
-/* page translation. yozora_core_run_script evaluates a script in an isolated world of the top frame (the page
-   does not see what it keeps, it sees the document) and returns the result when it is a string, NULL when not
-   or when it throws. it waits for the core thread, call it from a thread that may wait. free the answer with
-   free */
-const char *yozora_translate_script(void);
-char *yozora_core_run_script(yozora_core *core, const char *script);
 /* a POST over https with the core roots (TLS 1.2 and newer on every ios, whatever the system offers). returns
    the status of the answer, or -1 and a failure text. free the answer with free. it blocks, call it from a
    thread of its own */
-int yozora_http_post(const char *url, const char *content_type, const char *body, size_t length, int timeout_seconds,
-                     char **answer, size_t *answer_length, char *error, size_t error_capacity);
 
 #define YOZORA_SITE_HEADER_LIMIT 64
 typedef struct {

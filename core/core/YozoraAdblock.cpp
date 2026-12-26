@@ -7,6 +7,7 @@
 #include "DocumentPage.h"
 #include "LocalFrame.h"
 #include "Page.h"
+#include "Settings.h"
 #include "RegistrableDomain.h"
 #include "UserContentController.h"
 #include "UserStyleSheet.h"
@@ -26,6 +27,7 @@ namespace {
 // one switch for the whole app, the setting belongs to the user and not to a tab. set from the interface
 // thread, read on the core thread
 std::atomic<bool> blocking { true };
+std::atomic<bool> image_loading { true };
 std::atomic<unsigned long long> blocked_total { 0 };
 
 // the sheet that hides ad slots is at most this many bytes: 1000 selectors of at most 512 bytes would be more than a page needs
@@ -74,6 +76,11 @@ const URL& hiding_sheet_url()
 
 namespace YozoraAdblock {
 
+void setImageLoadingEnabled(bool enabled)
+{
+    image_loading.store(enabled);
+}
+
 yozora_filter_type typeOf(CachedResource::Type type, bool mainFrame)
 {
     switch (type) {
@@ -96,6 +103,13 @@ yozora_filter_type typeOf(CachedResource::Type type, bool mainFrame)
 
 bool blocks(Page* page, yozora_filter_type type, const URL& request, const URL& firstParty)
 {
+    // Image blocking is independent of ad blocking.
+    // Media resources and MSE requests are unaffected.
+    if (type == YOZORA_FILTER_IMAGE &&
+        !image_loading.load()) {
+        return true;
+    }
+
     if (!blocking.load())
         return false;
     auto host = request.host().utf8();
@@ -141,6 +155,102 @@ void documentCommitted(Page& page, const URL& document)
     auto* core = yozora_core_for_page(&page);
     if (!core)
         return;
+
+    // chistonet: independent OLED user stylesheet.
+    static const URL oled_url {
+        String("chistonet://oled"_s)
+    };
+
+    static const String oled_css = String::fromUTF8(R"CSS(
+        /* chisto-player-exclusions */
+        :root {
+            color-scheme: dark !important;
+            background-color: #000 !important;
+            color: #fff !important;
+        }
+        body {
+            background-color: #000 !important;
+            color: #fff !important;
+        }
+        header:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        footer:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        nav:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        main:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        article:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        aside:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        section:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        dialog:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        table:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        input:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        textarea:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        select:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        button:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        option:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        [role="dialog"]:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        [role="menu"]:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        [role="listbox"]:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)) {
+            background-color: #000 !important;
+            color: #fff !important;
+        }
+        a:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        a:visited:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)) {
+            color: #ddd !important;
+        }
+        input:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        textarea:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        select:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        button:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)) {
+            border-color: #555 !important;
+        }
+        :not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *))::placeholder {
+            color: #888 !important;
+        }
+        :not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *))::selection {
+            color: #000 !important;
+            background-color: #fff !important;
+        }
+        img:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        video:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)),
+        canvas:not(:is(.html5-video-player, .html5-video-player *, ytm-player, ytm-player *, #player, #player *, .video-js, .video-js *, .jwplayer, .jwplayer *)) {
+            filter: none !important;
+        }
+    /* Chisto opaque video menus */
+        .html5-video-player .ytp-settings-menu,
+        .html5-video-player .ytp-panel-menu {
+            background-color: #181818 !important;
+            color: #fff !important;
+        }
+    )CSS");
+
+    if (!core->chisto_oled_sheet_installed) {
+        auto& oled_controller =
+            static_cast<UserContentController&>(
+                page.userContentProviderForFrame()
+            );
+
+        auto& oled_world =
+            mainThreadNormalWorldSingleton();
+
+        oled_controller.removeUserStyleSheet(
+            oled_world, oled_url
+        );
+
+        oled_controller.addUserStyleSheet(
+            oled_world,
+            makeUnique<UserStyleSheet>(
+                oled_css,
+                oled_url,
+                Vector<String> { },
+                Vector<String> { },
+                UserContentInjectedFrames::InjectInAllFrames,
+                UserContentMatchParentFrame::Never,
+                UserStyleLevel::User
+            ),
+            InjectInExistingDocuments
+        );
+        core->chisto_oled_sheet_installed = true;
+    }
+
     String css;
     auto host = document.host().utf8();
     std::string name(host.data(), host.length());

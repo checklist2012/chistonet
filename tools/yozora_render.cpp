@@ -208,7 +208,7 @@ int main(int argc, char** argv)
     }
     // "javascript=0,zoom=150,third=1,motion=0,fonts=0,dark=1,webgl=0": the settings a user can change
     if (const char* text = std::getenv("YOZORA_RENDER_OPTIONS")) {
-        yozora_options options { 1, 100, 0, 0, 1, 0, 1, 0 };
+        yozora_options options { 1, 100, 0, 0, 1, 1, 1, 0, 1 };
         std::string list(text);
         for (size_t position = 0; position < list.size();) {
             size_t end = list.find(',', position);
@@ -831,23 +831,6 @@ int main(int argc, char** argv)
     std::fprintf(stderr, "yozora-render: events %lld ms, %lld rendering updates %lld ms, %lld layouts, layout %lld ms, paint %lld ms in %lld paints\n",
                  stats.events_ms, stats.rendering_updates, stats.rendering_ms, stats.layouts, stats.layout_ms, stats.paint_ms, stats.paints);
     std::fprintf(stderr, "yozora-render: core thread passes %lld, %lld came more than 100 ms after the one before, the longest wait was %lld ms\n", stats.ticks, stats.slow_ticks, stats.longest_tick_gap_ms);
-    // a script of the translation library's kind, run in the isolated world after the load:
-    // YOZORA_RENDER_SCRIPT is a file and what it evaluates to is printed
-    if (const char* script_path = std::getenv("YOZORA_RENDER_SCRIPT")) {
-        std::ifstream stream(script_path);
-        std::stringstream text;
-        text << yozora_translate_script() << "\n" << stream.rdbuf();
-        char* result = yozora_core_run_script(core, text.str().c_str());
-        std::fprintf(stderr, "yozora-render: script result %s\n", result ? result : "(none)");
-        std::free(result);
-        // the page is drawn again with what the script changed
-        for (int i = 0; i < 20; ++i) {
-            yozora_frame next;
-            if (yozora_core_tick(core, &next))
-                frame = next;
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        }
-    }
     // what the page printed to its console, for finding out why a site does not run
     char console_line[512];
     while (yozora_core_take_console(core, console_line, sizeof(console_line)))

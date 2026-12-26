@@ -78,7 +78,6 @@ enum { YZHomePartLogo, YZHomePartName, YZHomePartSearch, YZHomePartRecent };
 + (void)setTheme:(YZThemeKind)theme;
 + (yozora_search_engine)searchEngine;
 + (void)setSearchEngine:(yozora_search_engine)core;
-+ (NSString *)searchEngineLogoName:(yozora_search_engine)engine;
 + (BOOL)blockTrackers;
 + (void)setBlockTrackers:(BOOL)enabled;
 /* tiles of the page are drawn at one pixel for each point, which is faster and softer */
@@ -106,6 +105,8 @@ enum { YZHomePartLogo, YZHomePartName, YZHomePartSearch, YZHomePartRecent };
 + (void)setMascotGlow:(BOOL)enabled;
 + (void)setReduceMotion:(BOOL)enabled;
 /* fonts that sites send are loaded and drawn */
++ (BOOL)loadImages;
++ (void)setLoadImages:(BOOL)enabled;
 + (BOOL)webFonts;
 + (void)setWebFonts:(BOOL)enabled;
 /* the size of page text in percent */
@@ -171,14 +172,6 @@ enum { YZHomePartLogo, YZHomePartName, YZHomePartSearch, YZHomePartRecent };
    profile page is parked */
 + (BOOL)incognito;
 + (void)setIncognito:(BOOL)enabled;
-/* page translation: the target language (a code of core/yozora_translate.h, the device language until
-   picked), the languages never offered and the ones translated at once */
-+ (NSString *)translateTarget;
-+ (void)setTranslateTarget:(NSString *)code;
-+ (BOOL)translateNeverOffers:(NSString *)code;
-+ (void)setTranslateNeverOffers:(BOOL)never language:(NSString *)code;
-+ (BOOL)translatesAtOnce:(NSString *)code;
-+ (void)setTranslatesAtOnce:(BOOL)always language:(NSString *)code;
 /* the user's rules for the blocker in adblock plus syntax (core/yozora_filter.h), kept in
    Library/Yozora/adblock-rules.txt. setting them gives them to the core and fills the report. NO with an
    error text when the file cannot be written */
@@ -208,4 +201,11 @@ enum { YZHomePartLogo, YZHomePartName, YZHomePartSearch, YZHomePartRecent };
 /* YES once after the user agent changed, so the interface loads the open page again with the new one */
 + (BOOL)takeUserAgentChange;
 + (void)applyToCore;
+@end
+
+@interface YZSettings (CustomSearch)
++ (NSString *)customSearchTemplate;
++ (BOOL)setCustomSearchTemplate:(NSString *)value;
++ (yozora_address_kind)resolveAddressText:(NSString *)text
+       into:(char *)address capacity:(size_t)capacity;
 @end

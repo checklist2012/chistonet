@@ -1,6 +1,6 @@
 #import "YZCertificatesController.h"
 #import "YZCertificates.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZCrash.h"
 #import "YZSheets.h"
@@ -93,8 +93,8 @@ static NSString *const YZCertificatesRowIdentifier = @"yozora.certificates.row";
     _titleLabel.textColor = [YZTheme textColor];
     _subtitleLabel.textColor = [YZTheme subtleTextColor];
     _hintLabel.textColor = [YZTheme subtleTextColor];
-    [YZClassic styleGlyphKey:_add icon:YZIconPlus size:22 modernRadius:22];
-    [YZClassic styleGlyphKey:_paste icon:YZIconCopy size:22 modernRadius:22];
+    [YZTheme styleGlyphKey:_add icon:YZIconPlus size:22 modernRadius:22];
+    [YZTheme styleGlyphKey:_paste icon:YZIconCopy size:22 modernRadius:22];
     [self.view setNeedsLayout];
 }
 
@@ -214,7 +214,7 @@ static const unsigned long long YZCertificateFileLimit = 1024 * 1024;
 - (void)pickFromSheet {
     NSString *accept = @".crt,.cer,.pem,.der,.p7b";
     if (![YZFilePicker hasSourceForAccept:accept]) {
-        [self say:YZT(@"Выбирать нечего: скачайте файл сертификата в Yozora, он появится в «Загрузках», или вставьте текст из буфера обмена")];
+        [self say:YZT(@"Выбирать нечего: скачайте файл сертификата в chistonet, он появится в «Загрузках», или вставьте текст из буфера обмена")];
         return;
     }
     _picking = YES;

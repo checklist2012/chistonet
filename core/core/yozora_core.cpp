@@ -1,4 +1,5 @@
 #include "config.h"
+#include "YozoraAdblock.h"
 #include "YozoraCoreInternal.h"
 #include "YozoraRTC.h"
 #include "YozoraScene.h"
@@ -344,7 +345,6 @@ static bool initialize_process(const char* fonts, const char* roots, char* error
     MemoryCache::singleton().setCapacities(0, cache_mb * 1024 * 1024 / 2, cache_mb * 1024 * 1024);
     SkGraphics::SetFontCacheLimit(static_cast<size_t>(limits.font_cache_kb) * 1024);
     CurlContext::singleton().sslHandle().setCACertPath(String::fromUTF8(roots));
-    yozora_translate_set_roots(roots);
     yozora_media_install();
     ready = true;
     return true;
@@ -352,7 +352,7 @@ static bool initialize_process(const char* fonts, const char* roots, char* error
 
 // what the settings chose, copied under the lock because the interface thread sets it and the core thread applies it
 static pthread_mutex_t options_lock = PTHREAD_MUTEX_INITIALIZER;
-static yozora_options page_options { 1, 100, 0, 0, 1, 0, 1, 0 };
+static yozora_options page_options { 1, 100, 0, 0, 1, 1, 1, 0, 1 };
 
 static yozora_options current_options()
 {
@@ -368,6 +368,9 @@ void core_apply_options(yozora_core& core)
     auto options = current_options();
     auto& settings = core.page->settings();
     settings.setScriptEnabled(options.javascript != 0);
+    settings.setLoadsImagesAutomatically(options.load_images != 0);
+    settings.setImagesEnabled(options.load_images != 0);
+    YozoraAdblock::setImageLoadingEnabled(options.load_images != 0);
 #if ENABLE(WEBGL)
     // open pages keep the contexts they have, the pages that ask next get none
     settings.setWebGLEnabled(options.webgl != 0);
@@ -419,7 +422,9 @@ static yozora_core* core_create(const char* fonts, const char* roots, char* erro
     yozora_notification_install(*core);
     auto& settings = core->page->settings();
     // WebCore defaults these to off, the embedder owns them: without the first, no image request is ever made
-    settings.setLoadsImagesAutomatically(true);
+    settings.setLoadsImagesAutomatically(current_options().load_images != 0);
+    settings.setImagesEnabled(current_options().load_images != 0);
+    YozoraAdblock::setImageLoadingEnabled(current_options().load_images != 0);
     settings.setScriptEnabled(true);
     settings.setScriptMarkupEnabled(true);
     settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -543,7 +548,6 @@ extern "C" void yozora_core_set_roots(const char* roots)
     // the loader reads the path on the core thread, so it is changed there
     YozoraCoreThread::call([&] {
         CurlContext::singleton().sslHandle().setCACertPath(String::fromUTF8(path.c_str()));
-        yozora_translate_set_roots(path.c_str());
     });
 }
 
@@ -1352,7 +1356,7 @@ static bool tick_core(yozora_core& core)
     publish_scrollers(core, *view);
     yozora_media_publish(core, *view);
     auto scene = yozoraRecordScene(core.graphics_root.get(), *view, core.width, core.height,
-        economy_raster.load() ? 1 : core.scale, ++core.scene_generation);
+        core.scale, ++core.scene_generation);
     scene->page_zoom = core.page_zoom_percent;
     scene->scroll_revision = core.applied_scroll_revision;
     bool changed = !core.recorded_scene || core.recorded_scene->scale != scene->scale

@@ -1,8 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import "YZHomeView.h"
-#import "YZHomeBackgroundEditor.h"
-#import "YZHomeElementsEditor.h"
 #import "YZVoiceInput.h"
 #import "YZRTCCapture.h"
 #import "YZListController.h"
@@ -22,9 +20,6 @@
 #import "YZErrorPage.h"
 #import "YZDialog.h"
 #import "YZDebugOverlay.h"
-#import "YZTranslateBar.h"
-#import "YZTranslateSheet.h"
-#import "YZTranslation.h"
 #import "YZLocation.h"
 #import "YZSignIn.h"
 #import "YZTab.h"
@@ -33,7 +28,7 @@
 @interface YZBrowserController : UIViewController <UITextFieldDelegate, UITableViewDataSource, UITableViewDelegate,
                                                    YZPageViewDelegate, YZHomeViewDelegate,
                                                    YZTabsViewDelegate, YZMenuViewDelegate, YZListControllerDelegate, YZSavedPagesControllerDelegate,
-                                                   YZSettingsControllerDelegate, YZVideoControllerDelegate, YZDownloadsControllerDelegate, YZFindBarDelegate, YZTabStripDelegate, UIPopoverControllerDelegate, YZTranslationDelegate, YZTranslateBarDelegate, UIGestureRecognizerDelegate> {
+                                                   YZSettingsControllerDelegate, YZVideoControllerDelegate, YZDownloadsControllerDelegate, YZFindBarDelegate, YZTabStripDelegate, UIPopoverControllerDelegate, UIGestureRecognizerDelegate> {
     YZStore *_store;
     // the shown tabs and the open one, the other mode's tabs wait in _otherTabs
     NSMutableArray *_tabs;
@@ -60,8 +55,8 @@
     // the question of the plus tile of the start page: the address of a site to keep there
     YZDialog *_addSiteDialog;
     // the controls of the photo behind the start page while they stand on it
-    YZHomeBackgroundEditor *_backgroundEditor;
-    YZHomeElementsEditor *_elementsEditor;
+
+
     YZSignIn *_signIn;
     YZTab *_signInTab;
     // the sign in switched to the private tabs, so it switches back when it ends
@@ -84,7 +79,6 @@
     CFTimeInterval _lastSceneTime;
     int _restoreScroll;
     // when a finished page is photographed for the preview of its tab, and the load state the last frame saw
-    CFTimeInterval _thumbnailDue;
     int _lastLoadState;
     // the bottom bar leaves while the page is read down and returns on the way up, the page grows before it
     // leaves and shrinks after it arrives
@@ -128,12 +122,6 @@
     YZErrorPopup *_errorPopup;
     // the numbers of the process in a corner, made when the debug setting is on
     YZDebugOverlay *_debugOverlay;
-    // page translation: the card at the bottom of the page, the button in the address field, and what the card was last told to hide
-    YZTranslateBar *_translateBar;
-    BOOL _translateBarShown;
-    int _translateBarDismissedPhase;
-    // close times of the translate offer, three in ten minutes stop it coming by itself
-    NSMutableArray *_translateCloses;
     // find in page replaces the top bar while it is open
     YZFindBar *_findBar;
     // the sheet of a list or a date field of the page, and the picker of a file field: at most one of them is open
@@ -169,15 +157,10 @@
     BOOL _edgeArmed;
     BOOL _edgeClipped;
     // the color of the page at the top of the screen, which the strip behind the notch takes in the bottom layout as it does in Safari
-    UIColor *_edgeColor;
     // the same at the bottom edge, the strip over the home indicator takes it
-    UIColor *_edgeBottomColor;
     UIView *_footStrip;
     // the start page is shown in the modern design: its ground fills the screen and the bars and strips over it are clear
     BOOL _barsOverHome;
-    int _edgeScroll;
-    CFTimeInterval _edgeSampleDue;
-    BOOL _edgeSampling;
     dispatch_queue_t _saveQueue;
 
     // what the chrome currently shows, so a frame only touches views whose value changed
@@ -202,7 +185,6 @@
 /* a link another app handed over: only http and https, opened in the blank tab or in a new one. returns NO for anything else */
 - (BOOL)openExternalURL:(NSURL *)url;
 /* asks for the latest release and, when it is newer than this one, puts the update card over the page. every launch */
-- (void)checkForUpdate;
 /* asks about the jit once, or says that a failed start turned it off. the answer counts at the next launch */
 - (void)offerJit;
 @end

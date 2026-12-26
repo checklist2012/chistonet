@@ -1,5 +1,5 @@
 #import "YZSitesController.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZCrash.h"
 #import "YZDialog.h"
@@ -11,7 +11,7 @@ static const CGFloat YZSitesBarHeight = 64;
 static const CGFloat YZSitesPillHeight = 32;
 static const CGFloat YZSitesRowHeight = 52;
 // the longest address a row holds, the core keeps keys of at most 512 bytes
-static const size_t YZSitesKeyCapacity = 600;
+enum { YZSitesKeyCapacity = 600 };
 static NSString *const YZSitesRowIdentifier = @"yozora.sites.row";
 
 @implementation YZSitesController
@@ -94,7 +94,7 @@ static NSString *const YZSitesRowIdentifier = @"yozora.sites.row";
     _card.backgroundColor = [YZTheme cardColor];
     _titleLabel.textColor = [YZTheme textColor];
     _subtitleLabel.textColor = [YZTheme subtleTextColor];
-    [YZClassic styleGlyphKey:_clear icon:YZIconDelete size:22 modernRadius:22];
+    [YZTheme styleGlyphKey:_clear icon:YZIconDelete size:22 modernRadius:22];
     [_kinds applyTheme];
     [self.view setNeedsLayout];
 }

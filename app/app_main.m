@@ -8,12 +8,10 @@
 #import "YZCompat.h"
 #import "YZLog.h"
 #import <QuartzCore/QuartzCore.h>
-#import "YZAppIcon.h"
 #import "YZSplashController.h"
 #import "YZSystemNotifier.h"
 #import "YZSettings.h"
 #import "YZStrings.h"
-#import "YZUpdate.h"
 #import "YZTheme.h"
 #include <sys/stat.h>
 #include <stdlib.h>
@@ -80,7 +78,7 @@ static void YZProbeWirelessData(void) {
     if ([configuration respondsToSelector:@selector(setWaitsForConnectivity:)])
         [configuration setWaitsForConnectivity:YES];
     id<YZSystemNetworkSession> session = [sessionClass performSelector:createSession withObject:configuration];
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:YZReleasePageAddress]
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://github.com/"]
         cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
     [request setHTTPMethod:@"HEAD"];
     [request setHTTPShouldHandleCookies:NO];
@@ -173,7 +171,6 @@ static void YZProbeWirelessData(void) {
     [CATransaction flush];
     [self performSelector:@selector(startBrowser) withObject:nil afterDelay:0.05];
     // a new install brings the icon of the app, the choice of the person is put back
-    YZAppIconRestore();
     return YES;
 }
 
@@ -226,7 +223,6 @@ static void YZProbeWirelessData(void) {
     [YZSettings endJitStart];
     [YZCrash note:@"launch: browser ready"];
     [_browser offerJit];
-    [_browser checkForUpdate];
     if (_pendingURL) {
         [_browser openExternalURL:_pendingURL];
         [_pendingURL release];
@@ -409,7 +405,7 @@ static void YZProbeWirelessData(void) {
     }
     yozora_set_background_downloads(0);
     if ([running count])
-        [YZSystemNotifier post:YZT(@"Загрузки приостановлены, откройте Yozora, чтобы продолжить")];
+        [YZSystemNotifier post:YZT(@"Загрузки приостановлены, откройте chistonet, чтобы продолжить")];
     [self endBackgroundTask];
 }
 

@@ -10,7 +10,6 @@ typedef enum {
     YZMenuLeavePrivate,
     YZMenuFindInPage,
     YZMenuShare,
-    YZMenuTranslate,
     YZMenuAdblock,
     YZMenuBookmarkPage,
     YZMenuReader,

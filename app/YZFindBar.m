@@ -71,9 +71,9 @@ static const NSTimeInterval YZFindDelay = 0.25;
     _input.keyboardAppearance = [YZTheme isDark] ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
     YZSetPlaceholder(_input, YZT(@"Найти на странице"), [YZTheme fieldHintColor]);
     _count.textColor = [YZTheme subtleTextColor];
-    [_previous setImage:[YZTheme barIcon:YZIconArrowUp size:24 disabled:NO] forState:UIControlStateNormal];
-    [_next setImage:[YZTheme barIcon:YZIconArrowDown size:24 disabled:NO] forState:UIControlStateNormal];
-    [_close setImage:[YZTheme barIcon:YZIconClose size:24 disabled:NO] forState:UIControlStateNormal];
+    [_previous setImage:[YZTheme barIcon:YZIconArrowUp size:28 disabled:NO] forState:UIControlStateNormal];
+    [_next setImage:[YZTheme barIcon:YZIconArrowDown size:28 disabled:NO] forState:UIControlStateNormal];
+    [_close setImage:[YZTheme barIcon:YZIconClose size:28 disabled:NO] forState:UIControlStateNormal];
 }
 
 - (void)layoutInRect:(CGRect)rect topInset:(CGFloat)top barHeight:(CGFloat)bar leftInset:(CGFloat)left rightInset:(CGFloat)right {
@@ -85,7 +85,7 @@ static const NSTimeInterval YZFindDelay = 0.25;
     _next.frame = CGRectMake(CGRectGetMinX(_close.frame) - 40, CGRectGetMinY(_close.frame), 40, 40);
     _previous.frame = CGRectMake(CGRectGetMinX(_next.frame) - 40, CGRectGetMinY(_close.frame), 40, 40);
     _field.frame = CGRectMake(left + 12, top + 8, MAX((CGFloat)0, width - left - right - 12 - buttons - 4), fieldHeight);
-    _field.layer.cornerRadius = [YZTheme isClassic] ? 0 : [YZTheme isFlat] ? 10 : fieldHeight / 2;
+    _field.layer.cornerRadius = 10;
     CGFloat countWidth = 64;
     _count.frame = CGRectMake(_field.bounds.size.width - countWidth - 14, 0, countWidth, fieldHeight);
     _input.frame = CGRectMake(16, 0, MAX((CGFloat)0, _field.bounds.size.width - 16 - countWidth - 18), fieldHeight);

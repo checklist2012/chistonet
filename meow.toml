@@ -27,38 +27,6 @@ CRT_V7 = "${YOZORA_CRT_V7:-${SDK_V7}/usr/lib/crt1.3.1.o}"
 WEB = "${YOZORA_WEBCORE_IOS_BUILD:-${root}/build/core/webcore-ios-jit-2543}"
 ENTITLEMENTS = "tools/yozora-jit.entitlements"
 
-[icons.foxclassic]
-master = "app/icons/source/fox-icon-classic-1024.png"
-out = "app/icons"
-round = 0.175
-
-[icons.foxclassic.sizes]
-"FoxClassic.png" = 57
-"FoxClassic@2x.png" = 114
-"FoxClassic-60.png" = 60
-"FoxClassic-60@2x.png" = 120
-"FoxClassic-60@3x.png" = 180
-"FoxClassic-72.png" = 72
-"FoxClassic-72@2x.png" = 144
-"FoxClassic-76.png" = 76
-"FoxClassic-76@2x.png" = 152
-
-[icons.foxmodern]
-master = "app/icons/source/fox-icon-1024.png"
-out = "app/icons"
-round = 0.175
-
-[icons.foxmodern.sizes]
-"FoxModern.png" = 57
-"FoxModern@2x.png" = 114
-"FoxModern-60.png" = 60
-"FoxModern-60@2x.png" = 120
-"FoxModern-60@3x.png" = 180
-"FoxModern-72.png" = 72
-"FoxModern-72@2x.png" = 144
-"FoxModern-76.png" = 76
-"FoxModern-76@2x.png" = 152
-
 [slice.armv7]
 cc = "${TC}/clang"
 ar = "${TC}/llvm-ar"
@@ -69,7 +37,7 @@ SDK = "${SDK_V7}"
 [slice.arm64]
 cc = "${TC}/clang"
 ar = "${TC}/llvm-ar"
-flags = ["-target", "arm64-apple-ios7.0", "-mcpu=apple-a7", "-B", "${TC}", "-mlinker-version=253", "-isysroot", "${SDK}"]
+flags = ["-target", "arm64-apple-ios9.0", "-mcpu=apple-a7", "-B", "${TC}", "-mlinker-version=253", "-isysroot", "${SDK}"]
 [slice.arm64.vars]
 SDK = "${SDK_V64}"
 
@@ -112,12 +80,12 @@ output = "build/ios/yozora-store"
 slices = ["armv7"]
 output = "build/armv7/Yozora"
 # manual reference counting, every warning is an error, the same flags cmake gave the Yozora target
-cflags = ["-fno-objc-arc", "-fno-strict-aliasing", "-fno-exceptions", "-fPIE", "-std=gnu17", "-O3", "-DNDEBUG",
-          "-Wall", "-Wextra", "-Werror", "-Icore", "-Icore/core", "-I${DEPS}/${slice}/web/include"]
+cflags = ["-fno-lto", "-fno-objc-arc", "-fno-strict-aliasing", "-fno-exceptions", "-fPIE", "-std=gnu17", "-Oz", "-DNDEBUG",
+          "-Wall", "-Wextra", "-Werror", "-Wno-error=deprecated-declarations", "-Wno-error=cast-function-type-mismatch", "-Icore", "-Icore/core", "-I${DEPS}/${slice}/web/include"]
 # the response file holds YozoraCore, WebCore, JavaScriptCore, the dependency archives, libc++ and the frameworks in
 # the order cmake linked them; CoreLocation is named here as well because a tree configured before the location
 # code did not list it. SystemConfiguration is for the network watcher of the economy setting (YZSettings.m)
-ldflags = ["-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names", "-Xlinker", "-dead_strip",
+ldflags = ["--ld-path=${YOZORA_LD}", "-Wl,-ld_classic", "-fno-lto", "-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names", "-Xlinker", "-dead_strip",
            "-framework", "CoreLocation", "-framework", "SystemConfiguration", "-framework", "Security", "-Wl,-map,build/${slice}/Yozora.map", "@build/${slice}/link.rsp"]
 needs = ["webcore-${slice}"]
 strip = true
@@ -128,20 +96,17 @@ ldflags = ["-nostartfiles", "${CRT_V7}"]
 files = [
   "app/app_main.m", "app/YZGamepad.m", "app/YZRTCCapture.m", "app/YZBrowserController.m", "app/YZPageView.m", "app/YZSceneView.m", "app/YZTheme.m",
   "app/YZMotion.m", "app/YZSystemSheet.m", "app/YZControls.m", "app/YZFavicons.m", "app/YZStore.m", "app/YZTab.m", "app/YZHomeView.m",
-  "app/YZErrorPage.m", "app/YZTabsView.m", "app/YZMenuView.m", "app/YZPopupMenu.m", "app/YZAppIcon.m", "app/YZClassic.m", "app/YZListController.m", "app/YZDownloadsController.m",
-  "app/YZSettings.m", "app/YZSettingsController.m", "app/YZStrings.m", "app/YZLocation.m", "app/YZVideoController.m",
-  "app/YZAccentEditor.m", "app/YZTintPicker.m", "app/YZMascotPreview.m", "app/YZBackground.m", "app/YZHomeBackgroundEditor.m", "app/YZHomeElementsEditor.m", "app/YZVoiceInput.m", "app/YZDnsPopup.m", "app/YZUserscriptsController.m", "app/YZSavedPagesController.m", "app/YZWaveSeekBar.m", "app/YZPlayerViews.m", "app/YZStreamProxy.m", "app/YZUpdate.m", "app/YZUpdateUI.m", "app/YZMediaPlayer.m",
-  "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZShape.m", "app/YZLog.m",
+  "app/YZErrorPage.m", "app/YZTabsView.m", "app/YZMenuView.m", "app/YZPopupMenu.m", "app/YZChromeViews.m", "app/YZListController.m", "app/YZDownloadsController.m",
+  "app/YZSettings.m", "app/YZCustomSearch.m", "app/YZSettingsController.m", "app/YZStrings.m", "app/YZLocation.m", "app/YZVideoController.m",
+  "app/YZVoiceInput.m", "app/YZDnsPopup.m", "app/YZUserscriptsController.m", "app/YZSavedPagesController.m", "app/YZWaveSeekBar.m", "app/YZPlayerViews.m", "app/YZStreamProxy.m", "app/YZMediaPlayer.m",
+  "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZLog.m",
   "app/YZCrash.m", "app/YZLogController.m", "app/YZSystemNotifier.m", "app/YZSitesController.m", "app/YZCertificates.m", "app/YZCertificatesController.m",
-  "app/YZAdblockController.m", "app/YZDebugOverlay.m", "app/YZTranslation.m", "app/YZTranslateBar.m",
-  "app/YZTranslateSheet.m", "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZTabPager.m", "app/YZTabStack.m", "app/YZSignIn.m",
-  "app/YZPasswords.m", "app/YZPasswordsController.m",
+  "app/YZAdblockController.m", "app/YZDebugOverlay.m",
+  "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZSignIn.m",
   # the blur of the start page photo is used by the app only, so it is built here and not in libYozoraCore (which needs a webkit build)
   "core/yozora_blur.c",
   # the order of the blocks of the start page, app only like the blur
   "core/yozora_home.c",
-  # the site of a password and whether to offer saving it, app only like the blur
-  "core/yozora_password.c",
   # libSystem has no ___divdc3 for arm64 (see the file), the empty file on armv7 costs nothing
   "core/yozora_divdc3.c",
 ]
@@ -151,12 +116,12 @@ files = [
 slices = ["arm64"]
 output = "build/arm64/Yozora"
 # manual reference counting, every warning is an error, the same flags cmake gave the Yozora target
-cflags = ["-fno-objc-arc", "-fno-strict-aliasing", "-fno-exceptions", "-fPIE", "-std=gnu17", "-O3", "-DNDEBUG",
-          "-Wall", "-Wextra", "-Werror", "-Icore", "-Icore/core", "-I${DEPS}/${slice}/web/include"]
+cflags = ["-fno-objc-arc", "-fno-strict-aliasing", "-fno-exceptions", "-fPIE", "-std=gnu17", "-Oz", "-DNDEBUG",
+          "-Wall", "-Wextra", "-Werror", "-Wno-error=deprecated-declarations", "-Wno-error=cast-function-type-mismatch", "-Icore", "-Icore/core", "-I${DEPS}/${slice}/web/include"]
 # the response file holds YozoraCore, WebCore, JavaScriptCore, the dependency archives, libc++ and the frameworks in
 # the order cmake linked them; CoreLocation is named here as well because a tree configured before the location
 # code did not list it. SystemConfiguration is for the network watcher of the economy setting (YZSettings.m)
-ldflags = ["-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names", "-Xlinker", "-dead_strip",
+ldflags = ["--ld-path=${YOZORA_LD}", "-Wl,-ld_classic", "-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names", "-Xlinker", "-dead_strip",
            "-framework", "CoreLocation", "-framework", "SystemConfiguration", "-framework", "Security", "-Wl,-map,build/${slice}/Yozora.map", "@build/${slice}/link.rsp"]
 needs = ["webcore-${slice}"]
 strip = true
@@ -167,20 +132,17 @@ ldflags = ["-Wl,-sdk_version,${SDK_V64_VERSION}"]
 files = [
   "app/app_main.m", "app/YZGamepad.m", "app/YZRTCCapture.m", "app/YZBrowserController.m", "app/YZPageView.m", "app/YZSceneView.m", "app/YZTheme.m",
   "app/YZMotion.m", "app/YZSystemSheet.m", "app/YZControls.m", "app/YZFavicons.m", "app/YZStore.m", "app/YZTab.m", "app/YZHomeView.m",
-  "app/YZErrorPage.m", "app/YZTabsView.m", "app/YZMenuView.m", "app/YZPopupMenu.m", "app/YZAppIcon.m", "app/YZClassic.m", "app/YZListController.m", "app/YZDownloadsController.m",
-  "app/YZSettings.m", "app/YZSettingsController.m", "app/YZStrings.m", "app/YZLocation.m", "app/YZVideoController.m",
-  "app/YZAccentEditor.m", "app/YZTintPicker.m", "app/YZMascotPreview.m", "app/YZBackground.m", "app/YZHomeBackgroundEditor.m", "app/YZHomeElementsEditor.m", "app/YZVoiceInput.m", "app/YZDnsPopup.m", "app/YZUserscriptsController.m", "app/YZSavedPagesController.m", "app/YZWaveSeekBar.m", "app/YZPlayerViews.m", "app/YZStreamProxy.m", "app/YZUpdate.m", "app/YZUpdateUI.m", "app/YZMediaPlayer.m",
-  "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZShape.m", "app/YZLog.m",
+  "app/YZErrorPage.m", "app/YZTabsView.m", "app/YZMenuView.m", "app/YZPopupMenu.m", "app/YZChromeViews.m", "app/YZListController.m", "app/YZDownloadsController.m",
+  "app/YZSettings.m", "app/YZCustomSearch.m", "app/YZSettingsController.m", "app/YZStrings.m", "app/YZLocation.m", "app/YZVideoController.m",
+  "app/YZVoiceInput.m", "app/YZDnsPopup.m", "app/YZUserscriptsController.m", "app/YZSavedPagesController.m", "app/YZWaveSeekBar.m", "app/YZPlayerViews.m", "app/YZStreamProxy.m", "app/YZMediaPlayer.m",
+  "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZLog.m",
   "app/YZCrash.m", "app/YZLogController.m", "app/YZSystemNotifier.m", "app/YZSitesController.m", "app/YZCertificates.m", "app/YZCertificatesController.m",
-  "app/YZAdblockController.m", "app/YZDebugOverlay.m", "app/YZTranslation.m", "app/YZTranslateBar.m",
-  "app/YZTranslateSheet.m", "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZTabPager.m", "app/YZTabStack.m", "app/YZSignIn.m",
-  "app/YZPasswords.m", "app/YZPasswordsController.m",
+  "app/YZAdblockController.m", "app/YZDebugOverlay.m",
+  "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZSignIn.m",
   # the blur of the start page photo is used by the app only, so it is built here and not in libYozoraCore (which needs a webkit build)
   "core/yozora_blur.c",
   # the order of the blocks of the start page, app only like the blur
   "core/yozora_home.c",
-  # the site of a password and whether to offer saving it, app only like the blur
-  "core/yozora_password.c",
   # libSystem has no ___divdc3 for arm64 (see the file), the empty file on armv7 costs nothing
   "core/yozora_divdc3.c",
 ]
@@ -190,12 +152,12 @@ files = [
 slices = ["armv7", "arm64"]
 output = "build/both/${slice}/Yozora"
 # manual reference counting, every warning is an error, the same flags cmake gave the Yozora target
-cflags = ["-fno-objc-arc", "-fno-strict-aliasing", "-fno-exceptions", "-fPIE", "-std=gnu17", "-O3", "-DNDEBUG",
-          "-Wall", "-Wextra", "-Werror", "-Icore", "-Icore/core", "-I${DEPS}/${slice}/web/include"]
+cflags = ["-fno-objc-arc", "-fno-strict-aliasing", "-fno-exceptions", "-fPIE", "-std=gnu17", "-Oz", "-DNDEBUG",
+          "-Wall", "-Wextra", "-Werror", "-Wno-error=deprecated-declarations", "-Wno-error=cast-function-type-mismatch", "-Icore", "-Icore/core", "-I${DEPS}/${slice}/web/include"]
 # the response file holds YozoraCore, WebCore, JavaScriptCore, the dependency archives, libc++ and the frameworks in
 # the order cmake linked them; CoreLocation is named here as well because a tree configured before the location
 # code did not list it. SystemConfiguration is for the network watcher of the economy setting (YZSettings.m)
-ldflags = ["-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names", "-Xlinker", "-dead_strip",
+ldflags = ["--ld-path=${YOZORA_LD}", "-Wl,-ld_classic", "-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names", "-Xlinker", "-dead_strip",
            "-framework", "CoreLocation", "-framework", "SystemConfiguration", "-framework", "Security", "-Wl,-map,build/${slice}/Yozora.map", "@build/${slice}/link.rsp"]
 needs = ["webcore-${slice}"]
 strip = true
@@ -208,20 +170,17 @@ ldflags = ["-Wl,-sdk_version,${SDK_V64_VERSION}"]
 files = [
   "app/app_main.m", "app/YZGamepad.m", "app/YZRTCCapture.m", "app/YZBrowserController.m", "app/YZPageView.m", "app/YZSceneView.m", "app/YZTheme.m",
   "app/YZMotion.m", "app/YZSystemSheet.m", "app/YZControls.m", "app/YZFavicons.m", "app/YZStore.m", "app/YZTab.m", "app/YZHomeView.m",
-  "app/YZErrorPage.m", "app/YZTabsView.m", "app/YZMenuView.m", "app/YZPopupMenu.m", "app/YZAppIcon.m", "app/YZClassic.m", "app/YZListController.m", "app/YZDownloadsController.m",
-  "app/YZSettings.m", "app/YZSettingsController.m", "app/YZStrings.m", "app/YZLocation.m", "app/YZVideoController.m",
-  "app/YZAccentEditor.m", "app/YZTintPicker.m", "app/YZMascotPreview.m", "app/YZBackground.m", "app/YZHomeBackgroundEditor.m", "app/YZHomeElementsEditor.m", "app/YZVoiceInput.m", "app/YZDnsPopup.m", "app/YZUserscriptsController.m", "app/YZSavedPagesController.m", "app/YZWaveSeekBar.m", "app/YZPlayerViews.m", "app/YZStreamProxy.m", "app/YZUpdate.m", "app/YZUpdateUI.m", "app/YZMediaPlayer.m",
-  "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZShape.m", "app/YZLog.m",
+  "app/YZErrorPage.m", "app/YZTabsView.m", "app/YZMenuView.m", "app/YZPopupMenu.m", "app/YZChromeViews.m", "app/YZListController.m", "app/YZDownloadsController.m",
+  "app/YZSettings.m", "app/YZCustomSearch.m", "app/YZSettingsController.m", "app/YZStrings.m", "app/YZLocation.m", "app/YZVideoController.m",
+  "app/YZVoiceInput.m", "app/YZDnsPopup.m", "app/YZUserscriptsController.m", "app/YZSavedPagesController.m", "app/YZWaveSeekBar.m", "app/YZPlayerViews.m", "app/YZStreamProxy.m", "app/YZMediaPlayer.m",
+  "app/YZFindBar.m", "app/YZSheets.m", "app/YZDialog.m", "app/YZErrorPopup.m", "app/YZLog.m",
   "app/YZCrash.m", "app/YZLogController.m", "app/YZSystemNotifier.m", "app/YZSitesController.m", "app/YZCertificates.m", "app/YZCertificatesController.m",
-  "app/YZAdblockController.m", "app/YZDebugOverlay.m", "app/YZTranslation.m", "app/YZTranslateBar.m",
-  "app/YZTranslateSheet.m", "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZTabPager.m", "app/YZTabStack.m", "app/YZSignIn.m",
-  "app/YZPasswords.m", "app/YZPasswordsController.m",
+  "app/YZAdblockController.m", "app/YZDebugOverlay.m",
+  "app/YZColorPicker.m", "app/YZSplashController.m", "app/YZTabStrip.m", "app/YZSignIn.m",
   # the blur of the start page photo is used by the app only, so it is built here and not in libYozoraCore (which needs a webkit build)
   "core/yozora_blur.c",
   # the order of the blocks of the start page, app only like the blur
   "core/yozora_home.c",
-  # the site of a password and whether to offer saving it, app only like the blur
-  "core/yozora_password.c",
   # libSystem has no ___divdc3 for arm64 (see the file), the empty file on armv7 costs nothing
   "core/yozora_divdc3.c",
 ]
@@ -245,7 +204,7 @@ needs = ["app-armv7", "symbols-armv7"]
 [verify.release-arm64]
 file = "build/arm64/Yozora"
 slices = ["arm64"]
-min_ios = "5.0"
+min_ios = "9.0"
 signed = true
 allow_dylibs = ["/usr/lib/", "/System/Library/"]
 # AVFAudio exists from ios 14 only, dyld refuses the app at launch on ios 10 and 13 when it is a hard dependency
@@ -255,7 +214,7 @@ needs = ["app-arm64", "symbols-arm64"]
 [verify.release-universal]
 file = "build/Yozora"
 slices = ["armv7", "arm64"]
-min_ios = "5.0"
+min_ios = "9.0"
 signed = true
 allow_dylibs = ["/usr/lib/", "/System/Library/"]
 # AVFAudio exists from ios 14 only, dyld refuses the app at launch on ios 10 and 13 when it is a hard dependency
@@ -289,14 +248,6 @@ to = "ca-bundle.crt"
 [[ipa.ipa-armv7.file]]
 from = "app/LICENSE-Roboto.txt"
 to = "LICENSE-Roboto.txt"
-
-[[ipa.ipa-armv7.file]]
-from = "app/LICENSE-JetBrainsMono.txt"
-to = "LICENSE-JetBrainsMono.txt"
-
-[[ipa.ipa-armv7.file]]
-from = "app/JetBrainsMono-Regular.ttf"
-to = "JetBrainsMono-Regular.ttf"
 
 [[ipa.ipa-armv7.file]]
 from = "app/LICENSE-MaterialSymbols.txt"
@@ -365,598 +316,12 @@ from = "app/icons/Icon.png"
 to = "Icon.png"
 
 [[ipa.ipa-armv7.file]]
-from = "app/icons/Icon@2x.png"
-to = "Icon@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-error.png"
-to = "yozora-error.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-error@2x.png"
-to = "yozora-error@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-error@3x.png"
-to = "yozora-error@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-hero.png"
-to = "yozora-hero.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-hero@2x.png"
-to = "yozora-hero@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-sticker.png"
-to = "yozora-sticker.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-sticker@2x.png"
-to = "yozora-sticker@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/yozora-sticker@3x.png"
-to = "yozora-sticker@3x.png"
-
-# the alternate icon, the fox mascot and the copies of the icon of the app: YZAppIcon.m puts those back over the Icon files of an install that has to overwrite them
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-60.png"
-to = "Fox-60.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-60@2x.png"
-to = "Fox-60@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-60@3x.png"
-to = "Fox-60@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-72.png"
-to = "Fox-72.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-72@2x.png"
-to = "Fox-72@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-76.png"
-to = "Fox-76.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox-76@2x.png"
-to = "Fox-76@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox.png"
-to = "Fox.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Fox@2x.png"
-to = "Fox@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-60.png"
-to = "FoxClassic-60.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-60@2x.png"
-to = "FoxClassic-60@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-60@3x.png"
-to = "FoxClassic-60@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-72.png"
-to = "FoxClassic-72.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-72@2x.png"
-to = "FoxClassic-72@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-76.png"
-to = "FoxClassic-76.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic-76@2x.png"
-to = "FoxClassic-76@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic.png"
-to = "FoxClassic.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxClassic@2x.png"
-to = "FoxClassic@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-60.png"
-to = "FoxModern-60.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-60@2x.png"
-to = "FoxModern-60@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-60@3x.png"
-to = "FoxModern-60@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-72.png"
-to = "FoxModern-72.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-72@2x.png"
-to = "FoxModern-72@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-76.png"
-to = "FoxModern-76.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern-76@2x.png"
-to = "FoxModern-76@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern.png"
-to = "FoxModern.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/FoxModern@2x.png"
-to = "FoxModern@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-error.png"
-to = "fox-error.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-error.png"
-to = "senko-error.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-error@2x.png"
-to = "fox-error@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-error@2x.png"
-to = "senko-error@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-error@3x.png"
-to = "fox-error@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-error@3x.png"
-to = "senko-error@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/textures/linen-light.png"
-to = "linen-light.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/textures/linen-light@2x.png"
-to = "linen-light@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/textures/linen-dark.png"
-to = "linen-dark.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/textures/linen-dark@2x.png"
-to = "linen-dark@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-hero.png"
-to = "fox-hero.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-hero.png"
-to = "senko-hero.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-hero@2x.png"
-to = "fox-hero@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-hero@2x.png"
-to = "senko-hero@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-sticker.png"
-to = "fox-sticker.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-sticker.png"
-to = "senko-sticker.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-sticker@2x.png"
-to = "fox-sticker@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-sticker@2x.png"
-to = "senko-sticker@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/fox-sticker@3x.png"
-to = "fox-sticker@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/senko-sticker@3x.png"
-to = "senko-sticker@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-60.png"
-to = "yozora-original-icons/Icon-60.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-60@2x.png"
-to = "yozora-original-icons/Icon-60@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-60@3x.png"
-to = "yozora-original-icons/Icon-60@3x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-72.png"
-to = "yozora-original-icons/Icon-72.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-72@2x.png"
-to = "yozora-original-icons/Icon-72@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-76.png"
-to = "yozora-original-icons/Icon-76.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon-76@2x.png"
-to = "yozora-original-icons/Icon-76@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/Icon.png"
-to = "yozora-original-icons/Icon.png"
+from = "app/icons/Icon-83.5@2x.png"
+to = "Icon-83.5@2x.png"
 
 [[ipa.ipa-armv7.file]]
 from = "app/icons/Icon@2x.png"
-to = "yozora-original-icons/Icon@2x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-animation.png"
-to = "yz-animation.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-arrow-down.png"
-to = "yz-arrow-down.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-arrow-up.png"
-to = "yz-arrow-up.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-back.png"
-to = "yz-back.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-bolt.png"
-to = "yz-bolt.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-bookmarks.png"
-to = "yz-bookmarks.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-brush.png"
-to = "yz-brush.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-bug-report.png"
-to = "yz-bug-report.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-check.png"
-to = "yz-check.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-chevron.png"
-to = "yz-chevron.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-close.png"
-to = "yz-close.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-code.png"
-to = "yz-code.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-cookie.png"
-to = "yz-cookie.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-copy.png"
-to = "yz-copy.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-delete.png"
-to = "yz-delete.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-desktop.png"
-to = "yz-desktop.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-download.png"
-to = "yz-download.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-font.png"
-to = "yz-font.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-forward.png"
-to = "yz-forward.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-hardware.png"
-to = "yz-hardware.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-history.png"
-to = "yz-history.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-image.png"
-to = "yz-image.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-incognito.png"
-to = "yz-incognito.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-info.png"
-to = "yz-info.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-language.png"
-to = "yz-language.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-link.png"
-to = "yz-link.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-lock.png"
-to = "yz-lock.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-duckduckgo.png"
-to = "yz-logo-duckduckgo.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-bing.png"
-to = "yz-logo-bing.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-google.png"
-to = "yz-logo-google.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-yandex.png"
-to = "yz-logo-yandex.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-bluesky.png"
-to = "yz-logo-bluesky.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-discord.png"
-to = "yz-logo-discord.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-duolingo.png"
-to = "yz-logo-duolingo.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-facebook.png"
-to = "yz-logo-facebook.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-github.png"
-to = "yz-logo-github.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-gmail.png"
-to = "yz-logo-gmail.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-instagram.png"
-to = "yz-logo-instagram.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-kinopoisk.png"
-to = "yz-logo-kinopoisk.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-linkedin.png"
-to = "yz-logo-linkedin.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-maildotru.png"
-to = "yz-logo-maildotru.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-netflix.png"
-to = "yz-logo-netflix.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-odnoklassniki.png"
-to = "yz-logo-odnoklassniki.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-openai.png"
-to = "yz-logo-openai.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-pinterest.png"
-to = "yz-logo-pinterest.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-reddit.png"
-to = "yz-logo-reddit.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-soundcloud.png"
-to = "yz-logo-soundcloud.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-spotify.png"
-to = "yz-logo-spotify.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-stackoverflow.png"
-to = "yz-logo-stackoverflow.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-steam.png"
-to = "yz-logo-steam.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-telegram.png"
-to = "yz-logo-telegram.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-threads.png"
-to = "yz-logo-threads.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-tiktok.png"
-to = "yz-logo-tiktok.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-tumblr.png"
-to = "yz-logo-tumblr.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-twitch.png"
-to = "yz-logo-twitch.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-vk.png"
-to = "yz-logo-vk.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-whatsapp.png"
-to = "yz-logo-whatsapp.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-wikipedia.png"
-to = "yz-logo-wikipedia.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-x.png"
-to = "yz-logo-x.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-logo-youtube.png"
-to = "yz-logo-youtube.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-memory.png"
-to = "yz-memory.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-menu.png"
-to = "yz-menu.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-palette.png"
-to = "yz-palette.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-pause.png"
-to = "yz-pause.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-play.png"
-to = "yz-play.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-plus.png"
-to = "yz-plus.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-receipt-long.png"
-to = "yz-receipt-long.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-reload.png"
-to = "yz-reload.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-search.png"
-to = "yz-search.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-settings.png"
-to = "yz-settings.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-share.png"
-to = "yz-share.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-shield.png"
-to = "yz-shield.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-speed.png"
-to = "yz-speed.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-star-filled.png"
-to = "yz-star-filled.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-star.png"
-to = "yz-star.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-swap.png"
-to = "yz-swap.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-sweep.png"
-to = "yz-sweep.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-tab-new.png"
-to = "yz-tab-new.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-tabs.png"
-to = "yz-tabs.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-terminal.png"
-to = "yz-terminal.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-text-size.png"
-to = "yz-text-size.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-translate.png"
-to = "yz-translate.png"
-
-[[ipa.ipa-armv7.file]]
-from = "app/icons/ui/yz-wordmark.png"
-to = "yz-wordmark.png"
+to = "Icon@2x.png"
 
 [[ipa.ipa-armv7.file]]
 from = "app/launch/Default-568h@2x.png"
@@ -1121,14 +486,6 @@ from = "app/LICENSE-Roboto.txt"
 to = "LICENSE-Roboto.txt"
 
 [[ipa.ipa-arm64.file]]
-from = "app/LICENSE-JetBrainsMono.txt"
-to = "LICENSE-JetBrainsMono.txt"
-
-[[ipa.ipa-arm64.file]]
-from = "app/JetBrainsMono-Regular.ttf"
-to = "JetBrainsMono-Regular.ttf"
-
-[[ipa.ipa-arm64.file]]
 from = "app/LICENSE-MaterialSymbols.txt"
 to = "LICENSE-MaterialSymbols.txt"
 
@@ -1195,598 +552,12 @@ from = "app/icons/Icon.png"
 to = "Icon.png"
 
 [[ipa.ipa-arm64.file]]
-from = "app/icons/Icon@2x.png"
-to = "Icon@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-error.png"
-to = "yozora-error.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-error@2x.png"
-to = "yozora-error@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-error@3x.png"
-to = "yozora-error@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-hero.png"
-to = "yozora-hero.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-hero@2x.png"
-to = "yozora-hero@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-sticker.png"
-to = "yozora-sticker.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-sticker@2x.png"
-to = "yozora-sticker@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/yozora-sticker@3x.png"
-to = "yozora-sticker@3x.png"
-
-# the alternate icon, the fox mascot and the copies of the icon of the app: YZAppIcon.m puts those back over the Icon files of an install that has to overwrite them
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-60.png"
-to = "Fox-60.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-60@2x.png"
-to = "Fox-60@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-60@3x.png"
-to = "Fox-60@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-72.png"
-to = "Fox-72.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-72@2x.png"
-to = "Fox-72@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-76.png"
-to = "Fox-76.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox-76@2x.png"
-to = "Fox-76@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox.png"
-to = "Fox.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Fox@2x.png"
-to = "Fox@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-60.png"
-to = "FoxClassic-60.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-60@2x.png"
-to = "FoxClassic-60@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-60@3x.png"
-to = "FoxClassic-60@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-72.png"
-to = "FoxClassic-72.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-72@2x.png"
-to = "FoxClassic-72@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-76.png"
-to = "FoxClassic-76.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic-76@2x.png"
-to = "FoxClassic-76@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic.png"
-to = "FoxClassic.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxClassic@2x.png"
-to = "FoxClassic@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-60.png"
-to = "FoxModern-60.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-60@2x.png"
-to = "FoxModern-60@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-60@3x.png"
-to = "FoxModern-60@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-72.png"
-to = "FoxModern-72.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-72@2x.png"
-to = "FoxModern-72@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-76.png"
-to = "FoxModern-76.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern-76@2x.png"
-to = "FoxModern-76@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern.png"
-to = "FoxModern.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/FoxModern@2x.png"
-to = "FoxModern@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-error.png"
-to = "fox-error.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-error.png"
-to = "senko-error.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-error@2x.png"
-to = "fox-error@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-error@2x.png"
-to = "senko-error@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-error@3x.png"
-to = "fox-error@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-error@3x.png"
-to = "senko-error@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/textures/linen-light.png"
-to = "linen-light.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/textures/linen-light@2x.png"
-to = "linen-light@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/textures/linen-dark.png"
-to = "linen-dark.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/textures/linen-dark@2x.png"
-to = "linen-dark@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-hero.png"
-to = "fox-hero.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-hero.png"
-to = "senko-hero.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-hero@2x.png"
-to = "fox-hero@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-hero@2x.png"
-to = "senko-hero@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-sticker.png"
-to = "fox-sticker.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-sticker.png"
-to = "senko-sticker.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-sticker@2x.png"
-to = "fox-sticker@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-sticker@2x.png"
-to = "senko-sticker@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/fox-sticker@3x.png"
-to = "fox-sticker@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/senko-sticker@3x.png"
-to = "senko-sticker@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-60.png"
-to = "yozora-original-icons/Icon-60.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-60@2x.png"
-to = "yozora-original-icons/Icon-60@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-60@3x.png"
-to = "yozora-original-icons/Icon-60@3x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-72.png"
-to = "yozora-original-icons/Icon-72.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-72@2x.png"
-to = "yozora-original-icons/Icon-72@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-76.png"
-to = "yozora-original-icons/Icon-76.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon-76@2x.png"
-to = "yozora-original-icons/Icon-76@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/Icon.png"
-to = "yozora-original-icons/Icon.png"
+from = "app/icons/Icon-83.5@2x.png"
+to = "Icon-83.5@2x.png"
 
 [[ipa.ipa-arm64.file]]
 from = "app/icons/Icon@2x.png"
-to = "yozora-original-icons/Icon@2x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-animation.png"
-to = "yz-animation.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-arrow-down.png"
-to = "yz-arrow-down.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-arrow-up.png"
-to = "yz-arrow-up.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-back.png"
-to = "yz-back.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-bolt.png"
-to = "yz-bolt.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-bookmarks.png"
-to = "yz-bookmarks.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-brush.png"
-to = "yz-brush.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-bug-report.png"
-to = "yz-bug-report.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-check.png"
-to = "yz-check.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-chevron.png"
-to = "yz-chevron.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-close.png"
-to = "yz-close.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-code.png"
-to = "yz-code.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-cookie.png"
-to = "yz-cookie.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-copy.png"
-to = "yz-copy.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-delete.png"
-to = "yz-delete.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-desktop.png"
-to = "yz-desktop.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-download.png"
-to = "yz-download.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-font.png"
-to = "yz-font.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-forward.png"
-to = "yz-forward.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-hardware.png"
-to = "yz-hardware.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-history.png"
-to = "yz-history.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-image.png"
-to = "yz-image.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-incognito.png"
-to = "yz-incognito.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-info.png"
-to = "yz-info.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-language.png"
-to = "yz-language.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-link.png"
-to = "yz-link.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-lock.png"
-to = "yz-lock.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-duckduckgo.png"
-to = "yz-logo-duckduckgo.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-bing.png"
-to = "yz-logo-bing.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-google.png"
-to = "yz-logo-google.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-yandex.png"
-to = "yz-logo-yandex.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-bluesky.png"
-to = "yz-logo-bluesky.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-discord.png"
-to = "yz-logo-discord.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-duolingo.png"
-to = "yz-logo-duolingo.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-facebook.png"
-to = "yz-logo-facebook.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-github.png"
-to = "yz-logo-github.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-gmail.png"
-to = "yz-logo-gmail.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-instagram.png"
-to = "yz-logo-instagram.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-kinopoisk.png"
-to = "yz-logo-kinopoisk.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-linkedin.png"
-to = "yz-logo-linkedin.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-maildotru.png"
-to = "yz-logo-maildotru.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-netflix.png"
-to = "yz-logo-netflix.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-odnoklassniki.png"
-to = "yz-logo-odnoklassniki.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-openai.png"
-to = "yz-logo-openai.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-pinterest.png"
-to = "yz-logo-pinterest.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-reddit.png"
-to = "yz-logo-reddit.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-soundcloud.png"
-to = "yz-logo-soundcloud.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-spotify.png"
-to = "yz-logo-spotify.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-stackoverflow.png"
-to = "yz-logo-stackoverflow.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-steam.png"
-to = "yz-logo-steam.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-telegram.png"
-to = "yz-logo-telegram.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-threads.png"
-to = "yz-logo-threads.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-tiktok.png"
-to = "yz-logo-tiktok.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-tumblr.png"
-to = "yz-logo-tumblr.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-twitch.png"
-to = "yz-logo-twitch.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-vk.png"
-to = "yz-logo-vk.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-whatsapp.png"
-to = "yz-logo-whatsapp.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-wikipedia.png"
-to = "yz-logo-wikipedia.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-x.png"
-to = "yz-logo-x.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-logo-youtube.png"
-to = "yz-logo-youtube.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-memory.png"
-to = "yz-memory.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-menu.png"
-to = "yz-menu.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-palette.png"
-to = "yz-palette.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-pause.png"
-to = "yz-pause.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-play.png"
-to = "yz-play.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-plus.png"
-to = "yz-plus.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-receipt-long.png"
-to = "yz-receipt-long.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-reload.png"
-to = "yz-reload.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-search.png"
-to = "yz-search.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-settings.png"
-to = "yz-settings.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-share.png"
-to = "yz-share.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-shield.png"
-to = "yz-shield.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-speed.png"
-to = "yz-speed.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-star-filled.png"
-to = "yz-star-filled.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-star.png"
-to = "yz-star.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-swap.png"
-to = "yz-swap.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-sweep.png"
-to = "yz-sweep.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-tab-new.png"
-to = "yz-tab-new.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-tabs.png"
-to = "yz-tabs.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-terminal.png"
-to = "yz-terminal.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-text-size.png"
-to = "yz-text-size.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-translate.png"
-to = "yz-translate.png"
-
-[[ipa.ipa-arm64.file]]
-from = "app/icons/ui/yz-wordmark.png"
-to = "yz-wordmark.png"
+to = "Icon@2x.png"
 
 [[ipa.ipa-arm64.file]]
 from = "app/launch/Default-568h@2x.png"
@@ -1951,14 +722,6 @@ from = "app/LICENSE-Roboto.txt"
 to = "LICENSE-Roboto.txt"
 
 [[ipa.ipa.file]]
-from = "app/LICENSE-JetBrainsMono.txt"
-to = "LICENSE-JetBrainsMono.txt"
-
-[[ipa.ipa.file]]
-from = "app/JetBrainsMono-Regular.ttf"
-to = "JetBrainsMono-Regular.ttf"
-
-[[ipa.ipa.file]]
 from = "app/LICENSE-MaterialSymbols.txt"
 to = "LICENSE-MaterialSymbols.txt"
 
@@ -2025,598 +788,12 @@ from = "app/icons/Icon.png"
 to = "Icon.png"
 
 [[ipa.ipa.file]]
-from = "app/icons/Icon@2x.png"
-to = "Icon@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-error.png"
-to = "yozora-error.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-error@2x.png"
-to = "yozora-error@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-error@3x.png"
-to = "yozora-error@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-hero.png"
-to = "yozora-hero.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-hero@2x.png"
-to = "yozora-hero@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-sticker.png"
-to = "yozora-sticker.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-sticker@2x.png"
-to = "yozora-sticker@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/yozora-sticker@3x.png"
-to = "yozora-sticker@3x.png"
-
-# the alternate icon, the fox mascot and the copies of the icon of the app: YZAppIcon.m puts those back over the Icon files of an install that has to overwrite them
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-60.png"
-to = "Fox-60.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-60@2x.png"
-to = "Fox-60@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-60@3x.png"
-to = "Fox-60@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-72.png"
-to = "Fox-72.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-72@2x.png"
-to = "Fox-72@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-76.png"
-to = "Fox-76.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox-76@2x.png"
-to = "Fox-76@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox.png"
-to = "Fox.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Fox@2x.png"
-to = "Fox@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-60.png"
-to = "FoxClassic-60.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-60@2x.png"
-to = "FoxClassic-60@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-60@3x.png"
-to = "FoxClassic-60@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-72.png"
-to = "FoxClassic-72.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-72@2x.png"
-to = "FoxClassic-72@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-76.png"
-to = "FoxClassic-76.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic-76@2x.png"
-to = "FoxClassic-76@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic.png"
-to = "FoxClassic.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxClassic@2x.png"
-to = "FoxClassic@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-60.png"
-to = "FoxModern-60.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-60@2x.png"
-to = "FoxModern-60@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-60@3x.png"
-to = "FoxModern-60@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-72.png"
-to = "FoxModern-72.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-72@2x.png"
-to = "FoxModern-72@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-76.png"
-to = "FoxModern-76.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern-76@2x.png"
-to = "FoxModern-76@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern.png"
-to = "FoxModern.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/FoxModern@2x.png"
-to = "FoxModern@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-error.png"
-to = "fox-error.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-error.png"
-to = "senko-error.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-error@2x.png"
-to = "fox-error@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-error@2x.png"
-to = "senko-error@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-error@3x.png"
-to = "fox-error@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-error@3x.png"
-to = "senko-error@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/textures/linen-light.png"
-to = "linen-light.png"
-
-[[ipa.ipa.file]]
-from = "app/textures/linen-light@2x.png"
-to = "linen-light@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/textures/linen-dark.png"
-to = "linen-dark.png"
-
-[[ipa.ipa.file]]
-from = "app/textures/linen-dark@2x.png"
-to = "linen-dark@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-hero.png"
-to = "fox-hero.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-hero.png"
-to = "senko-hero.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-hero@2x.png"
-to = "fox-hero@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-hero@2x.png"
-to = "senko-hero@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-sticker.png"
-to = "fox-sticker.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-sticker.png"
-to = "senko-sticker.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-sticker@2x.png"
-to = "fox-sticker@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-sticker@2x.png"
-to = "senko-sticker@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/fox-sticker@3x.png"
-to = "fox-sticker@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/senko-sticker@3x.png"
-to = "senko-sticker@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-60.png"
-to = "yozora-original-icons/Icon-60.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-60@2x.png"
-to = "yozora-original-icons/Icon-60@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-60@3x.png"
-to = "yozora-original-icons/Icon-60@3x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-72.png"
-to = "yozora-original-icons/Icon-72.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-72@2x.png"
-to = "yozora-original-icons/Icon-72@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-76.png"
-to = "yozora-original-icons/Icon-76.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon-76@2x.png"
-to = "yozora-original-icons/Icon-76@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/Icon.png"
-to = "yozora-original-icons/Icon.png"
+from = "app/icons/Icon-83.5@2x.png"
+to = "Icon-83.5@2x.png"
 
 [[ipa.ipa.file]]
 from = "app/icons/Icon@2x.png"
-to = "yozora-original-icons/Icon@2x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-animation.png"
-to = "yz-animation.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-arrow-down.png"
-to = "yz-arrow-down.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-arrow-up.png"
-to = "yz-arrow-up.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-back.png"
-to = "yz-back.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-bolt.png"
-to = "yz-bolt.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-bookmarks.png"
-to = "yz-bookmarks.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-brush.png"
-to = "yz-brush.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-bug-report.png"
-to = "yz-bug-report.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-check.png"
-to = "yz-check.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-chevron.png"
-to = "yz-chevron.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-close.png"
-to = "yz-close.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-code.png"
-to = "yz-code.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-cookie.png"
-to = "yz-cookie.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-copy.png"
-to = "yz-copy.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-delete.png"
-to = "yz-delete.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-desktop.png"
-to = "yz-desktop.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-download.png"
-to = "yz-download.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-font.png"
-to = "yz-font.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-forward.png"
-to = "yz-forward.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-hardware.png"
-to = "yz-hardware.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-history.png"
-to = "yz-history.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-image.png"
-to = "yz-image.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-incognito.png"
-to = "yz-incognito.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-info.png"
-to = "yz-info.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-language.png"
-to = "yz-language.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-link.png"
-to = "yz-link.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-lock.png"
-to = "yz-lock.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-duckduckgo.png"
-to = "yz-logo-duckduckgo.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-bing.png"
-to = "yz-logo-bing.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-google.png"
-to = "yz-logo-google.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-yandex.png"
-to = "yz-logo-yandex.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-bluesky.png"
-to = "yz-logo-bluesky.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-discord.png"
-to = "yz-logo-discord.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-duolingo.png"
-to = "yz-logo-duolingo.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-facebook.png"
-to = "yz-logo-facebook.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-github.png"
-to = "yz-logo-github.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-gmail.png"
-to = "yz-logo-gmail.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-instagram.png"
-to = "yz-logo-instagram.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-kinopoisk.png"
-to = "yz-logo-kinopoisk.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-linkedin.png"
-to = "yz-logo-linkedin.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-maildotru.png"
-to = "yz-logo-maildotru.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-netflix.png"
-to = "yz-logo-netflix.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-odnoklassniki.png"
-to = "yz-logo-odnoklassniki.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-openai.png"
-to = "yz-logo-openai.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-pinterest.png"
-to = "yz-logo-pinterest.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-reddit.png"
-to = "yz-logo-reddit.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-soundcloud.png"
-to = "yz-logo-soundcloud.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-spotify.png"
-to = "yz-logo-spotify.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-stackoverflow.png"
-to = "yz-logo-stackoverflow.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-steam.png"
-to = "yz-logo-steam.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-telegram.png"
-to = "yz-logo-telegram.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-threads.png"
-to = "yz-logo-threads.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-tiktok.png"
-to = "yz-logo-tiktok.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-tumblr.png"
-to = "yz-logo-tumblr.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-twitch.png"
-to = "yz-logo-twitch.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-vk.png"
-to = "yz-logo-vk.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-whatsapp.png"
-to = "yz-logo-whatsapp.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-wikipedia.png"
-to = "yz-logo-wikipedia.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-x.png"
-to = "yz-logo-x.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-logo-youtube.png"
-to = "yz-logo-youtube.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-memory.png"
-to = "yz-memory.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-menu.png"
-to = "yz-menu.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-palette.png"
-to = "yz-palette.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-pause.png"
-to = "yz-pause.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-play.png"
-to = "yz-play.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-plus.png"
-to = "yz-plus.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-receipt-long.png"
-to = "yz-receipt-long.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-reload.png"
-to = "yz-reload.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-search.png"
-to = "yz-search.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-settings.png"
-to = "yz-settings.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-share.png"
-to = "yz-share.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-shield.png"
-to = "yz-shield.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-speed.png"
-to = "yz-speed.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-star-filled.png"
-to = "yz-star-filled.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-star.png"
-to = "yz-star.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-swap.png"
-to = "yz-swap.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-sweep.png"
-to = "yz-sweep.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-tab-new.png"
-to = "yz-tab-new.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-tabs.png"
-to = "yz-tabs.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-terminal.png"
-to = "yz-terminal.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-text-size.png"
-to = "yz-text-size.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-translate.png"
-to = "yz-translate.png"
-
-[[ipa.ipa.file]]
-from = "app/icons/ui/yz-wordmark.png"
-to = "yz-wordmark.png"
+to = "Icon@2x.png"
 
 [[ipa.ipa.file]]
 from = "app/launch/Default-568h@2x.png"
@@ -2769,7 +946,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_types.c",
 ]
@@ -2782,7 +959,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_navigation.c",
 ]
@@ -2795,7 +972,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_store.c",
 ]
@@ -2808,7 +985,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_address.c",
 ]
@@ -2821,7 +998,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_accent.c",
 ]
@@ -2834,7 +1011,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_playlist.c",
 ]
@@ -2877,11 +1054,6 @@ src = ["core/yozora_home.c", "tests/test_home.c"]
 cflags = ["-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O1", "-g", "-Icore"]
 sanitize = "address,undefined"
 
-[test.password]
-src = ["core/yozora_password.c", "tests/test_password.c"]
-cflags = ["-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O1", "-g", "-Icore"]
-sanitize = "address,undefined"
-
 [test.divdc3]
 src = ["core/yozora_divdc3.c", "tests/test_divdc3.c"]
 cflags = ["-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O1", "-g", "-Icore", "-DYOZORA_DIVDC3_TEST", "-DYOZORA_DIVDC3_NAME=yozora_test_divdc3"]
@@ -2893,7 +1065,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_mp4_ts.c",
 ]
@@ -2906,7 +1078,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_fmp4_ts.c",
 ]
@@ -2924,7 +1096,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_hls.c",
 ]
@@ -2937,7 +1109,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_log.c",
 ]
@@ -2950,7 +1122,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_blocklist.c",
 ]
@@ -2963,7 +1135,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_filter.c",
 ]
@@ -2976,7 +1148,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_sitegrants.c",
 ]
@@ -2989,7 +1161,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_budget.c",
 ]
@@ -3002,7 +1174,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_httpcache.c",
 ]
@@ -3015,7 +1187,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_keys.c",
 ]
@@ -3028,7 +1200,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_motion.c",
 ]
@@ -3041,7 +1213,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_zoom.c",
 ]
@@ -3054,7 +1226,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_debug.c",
 ]
@@ -3067,22 +1239,9 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_transfer.c",
-]
-cflags = ["-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O1", "-g", "-Icore"]
-libs = ["sqlite3", "m"]
-sanitize = "address,undefined"
-
-[test.translate]
-src = [
-  "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
-  "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
-  "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
-  "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
-  "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_translate.c",
 ]
 cflags = ["-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O1", "-g", "-Icore"]
 libs = ["sqlite3", "m"]
@@ -3093,7 +1252,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_color.c",
 ]
@@ -3106,7 +1265,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_render_plan.c",
 ]
@@ -3119,7 +1278,7 @@ src = [
   "core/yozora_types.c", "core/yozora_navigation.c", "core/yozora_store.c", "core/yozora_address.c",
   "core/yozora_accent.c", "core/yozora_playlist.c", "core/yozora_mp4.c", "core/yozora_ts.c", "core/yozora_hls.c",
   "core/yozora_log.c", "core/yozora_blocklist.c", "core/yozora_filter.c", "core/yozora_sitegrants.c",
-  "core/yozora_budget.c", "core/yozora_translate.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
+  "core/yozora_budget.c", "core/yozora_httpcache.c", "core/yozora_keys.c",
   "core/yozora_motion.c", "core/yozora_zoom.c", "core/yozora_debug.c", "core/yozora_transfer.c", "core/yozora_color.c",
   "core/yozora_render_plan.c", "core/core/yozora_scene_animation.c", "tests/test_scene_animation.c",
 ]
@@ -3265,7 +1424,7 @@ outputs = ["build/ipa/Yozora-filza.ipa"]
 run = [["bash", "scripts/build_deb.sh"]]
 needs = ["ipa"]
 env = { YOZORA_TC = "${TC}" }
-inputs = ["packaging/DEBIAN/*", "scripts/build_deb.sh", "app/Info.plist", "tools/yozora-jit.entitlements"]
+inputs = ["build/ipa/Yozora.ipa", "packaging/DEBIAN/*", "scripts/build_deb.sh", "app/Info.plist", "tools/yozora-jit.entitlements"]
 outputs = ["build/ipa/Yozora-v${field:packaging/DEBIAN/control:Version}.deb"]
 
 # the package of one cpu slice each, for the repository: the universal one is over the 100 MiB github takes
@@ -3273,14 +1432,14 @@ outputs = ["build/ipa/Yozora-v${field:packaging/DEBIAN/control:Version}.deb"]
 run = [["bash", "scripts/build_deb.sh"]]
 needs = ["ipa-arm64"]
 env = { YOZORA_TC = "${TC}", YOZORA_DEB_SLICE = "arm64" }
-inputs = ["packaging/DEBIAN/*", "scripts/build_deb.sh", "app/Info.plist", "tools/yozora-jit.entitlements"]
+inputs = ["build/ipa/Yozora-arm64.ipa", "packaging/DEBIAN/*", "scripts/build_deb.sh", "app/Info.plist", "tools/yozora-jit.entitlements"]
 outputs = ["build/ipa/Yozora-v${field:packaging/DEBIAN/control:Version}-arm64.deb"]
 
 [step.deb-armv7]
 run = [["bash", "scripts/build_deb.sh"]]
 needs = ["ipa-armv7"]
 env = { YOZORA_TC = "${TC}", YOZORA_DEB_SLICE = "armv7" }
-inputs = ["packaging/DEBIAN/*", "scripts/build_deb.sh", "app/Info.plist", "tools/yozora-jit.entitlements"]
+inputs = ["build/ipa/Yozora-armv7.ipa", "packaging/DEBIAN/*", "scripts/build_deb.sh", "app/Info.plist", "tools/yozora-jit.entitlements"]
 outputs = ["build/ipa/Yozora-v${field:packaging/DEBIAN/control:Version}-armv7.deb"]
 
 [step.core-fetch]
@@ -3305,7 +1464,7 @@ bootstrap = true
 
 [step.text-deps]
 run = [["bash", "scripts/build_text_deps.sh", "ios"]]
-needs = ["core-deps"]
+needs = ["core-deps", "web-deps"]
 env = { YOZORA_TC = "${TC}", YOZORA_SDK_V7 = "${SDK_V7}", YOZORA_SDK_V64 = "${SDK_V64}", YOZORA_CRT_V7 = "${CRT_V7}" }
 outputs = ["build/core/deps/armv7/text/lib/libharfbuzz.a", "build/core/deps/arm64/text/lib/libharfbuzz.a"]
 bootstrap = true

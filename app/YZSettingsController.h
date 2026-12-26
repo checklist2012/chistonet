@@ -32,7 +32,6 @@
 /* options for a setting with a few values. the chosen one is a plate in its own color and choosing leaves the
    screen in place so a new theme or language shows at once. a mark stands before each option when pictures
    are given, a line under the name when details are */
-@class YZMascotPreview;
 
 @interface YZChoiceController : UITableViewController {
     // the name of the screen, set in the bar next to the back arrow
@@ -44,10 +43,8 @@
     NSArray *_tints;
     NSInteger _selected;
     BOOL _bareMarks;
-    BOOL _mascotPreview;
     NSArray *_locked;
     NSArray *_lockedMessages;
-    YZMascotPreview *_preview;
     YZBarFill *_barFill;
     void (^_choose)(NSInteger index);
     void (^_refill)(YZChoiceController *screen);
@@ -62,7 +59,6 @@
 @property(nonatomic, assign) BOOL bareMarks;
 @property(nonatomic, assign) NSInteger selected;
 /* the pages of the chosen mascot stand under the list, the options are the mascots in the order of YZMascot */
-@property(nonatomic, assign) BOOL mascotPreview;
 /* options this system cannot take, as NSNumber booleans one for each: a dark veil and a lock stand on them and a tap says why in the
    text of lockedMessages at the same place */
 @property(nonatomic, retain) NSArray *locked;

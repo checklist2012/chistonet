@@ -294,7 +294,8 @@ def build(mode):
             result = universal / path.name
             run([Path(tc) / "lipo", "-create", path, output / "arm64/web/lib" / path.name, "-output", result], ROOT, os.environ.copy())
             run([Path(tc) / "lipo", "-info", result], ROOT, os.environ.copy())
-            run([Path(tc) / "lipo", result, "-verify_arch", "armv7", "arm64"], ROOT, os.environ.copy())
+            run([Path(tc) / "lipo", "-verify_arch", "armv7", result], ROOT, os.environ.copy())
+            run([Path(tc) / "lipo", "-verify_arch", "arm64", result], ROOT, os.environ.copy())
 
     from test_web_deps import test
     test(mode)

@@ -1,5 +1,5 @@
 #import "YZAdblockController.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZCrash.h"
 #import "YZSettings.h"
@@ -10,7 +10,7 @@
 static const CGFloat YZAdblockStatusHeight = 52;
 
 static UIFont *YZAdblockFont(CGFloat size) {
-    UIFont *font = [UIFont fontWithName:@"JetBrainsMono-Regular" size:size];
+    UIFont *font = [UIFont fontWithName:@"Courier" size:size];
     return font ? font : [UIFont fontWithName:@"Courier" size:size];
 }
 
@@ -78,7 +78,7 @@ static UIFont *YZAdblockFont(CGFloat size) {
     _hint.textColor = [YZTheme subtleTextColor];
     _text.textColor = [YZTheme textColor];
     _status.textColor = [YZTheme subtleTextColor];
-    [YZClassic styleGlyphKey:_apply icon:YZIconCheck size:22 modernRadius:22];
+    [YZTheme styleGlyphKey:_apply icon:YZIconCheck size:22 modernRadius:22];
     [self.view setNeedsLayout];
 }
 

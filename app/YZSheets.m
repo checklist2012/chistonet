@@ -1,5 +1,5 @@
 #import "YZSheets.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZColorPicker.h"
 #import "YZControls.h"

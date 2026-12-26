@@ -40,7 +40,7 @@ static const CGFloat YZDialogFieldHeight = 44;
     _card.backgroundColor = [YZTheme surfaceColor];
     _card.layer.cornerRadius = [YZTheme sheetRadius];
     _card.layer.shadowColor = [UIColor blackColor].CGColor;
-    _card.layer.shadowOpacity = 0.3f;
+    _card.layer.shadowOpacity = 0;
     _card.layer.shadowRadius = 18;
     _card.layer.shadowOffset = CGSizeMake(0, 8);
     [self addSubview:_card];

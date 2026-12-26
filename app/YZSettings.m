@@ -5,7 +5,6 @@
 #import "YZCrash.h"
 #include "yozora_core.h"
 #include "yozora_home.h"
-#include "yozora_translate.h"
 #include <math.h>
 #include <netinet/in.h>
 #include <string.h>
@@ -37,9 +36,6 @@ static NSString *const YZMascotGlowKey = @"YZMascotGlow";
 static NSString *const YZDnsServerKey = @"YZDnsServer";
 static NSString *const YZHomeBackgroundStampKey = @"YZHomeBackgroundStamp";
 static NSString *const YZWebFontsKey = @"YZWebFonts";
-static NSString *const YZTranslateTargetKey = @"YZTranslateTarget";
-static NSString *const YZTranslateNeverKey = @"YZTranslateNever";
-static NSString *const YZTranslateAlwaysKey = @"YZTranslateAlways";
 static NSString *const YZAccentHueKey = @"YZAccentHue";
 static NSString *const YZAccentSaturationKey = @"YZAccentSaturation";
 static NSString *const YZAccentBrightnessKey = @"YZAccentBrightness";
@@ -143,20 +139,16 @@ static NSInteger YZDesignCurrent = -1;
 }
 
 + (YZDesign)design {
-    if (YZDesignCurrent < 0) {
-        NSInteger stored = [self integerForKey:YZDesignKey defaultValue:YZDesignModern];
-        if (stored == YZDesignClassic && [self classicDesignAvailable])
-            YZDesignCurrent = YZDesignClassic;
-        else if (stored == YZDesignFlat && [self flatDesignAvailable])
-            YZDesignCurrent = YZDesignFlat;
-        else
-            YZDesignCurrent = YZDesignModern;
-    }
-    return (YZDesign)YZDesignCurrent;
+
+    return YZDesignFlat;
+
 }
 + (void)setDesign:(YZDesign)design {
-    YZDesignCurrent = design;
-    [self storeInteger:design forKey:YZDesignKey];
+
+    (void)design;
+    YZDesignCurrent = YZDesignFlat;
+    [self storeInteger:YZDesignFlat forKey:YZDesignKey];
+
 }
 
 + (YZBarLayout)barLayout {
@@ -208,11 +200,9 @@ static NSInteger YZDesignCurrent = -1;
 }
 + (void)setTabsLayout:(YZTabsLayout)layout { [self storeInteger:layout forKey:YZTabsLayoutKey]; }
 
-+ (YZThemeKind)theme {
-    NSInteger value = [self integerForKey:YZThemeKey defaultValue:YZThemeLight];
-    return value == YZThemeDark ? YZThemeDark : (value == YZThemeBlack ? YZThemeBlack : YZThemeLight);
-}
++ (YZThemeKind)theme { return YZThemeBlack; }
 + (void)setTheme:(YZThemeKind)theme { [self storeInteger:theme forKey:YZThemeKey]; }
+
 
 + (yozora_search_engine)searchEngine {
     NSInteger value = [self integerForKey:AKSearchEngineKey defaultValue:YOZORA_SEARCH_GOOGLE];
@@ -225,16 +215,10 @@ static NSInteger YZDesignCurrent = -1;
     default: return YOZORA_SEARCH_GOOGLE;
     }
 }
-+ (void)setSearchEngine:(yozora_search_engine)core { [self storeInteger:core forKey:AKSearchEngineKey]; }
-+ (NSString *)searchEngineLogoName:(yozora_search_engine)engine {
-    switch (engine) {
-    case YOZORA_SEARCH_DUCKDUCKGO:
-    case YOZORA_SEARCH_DUCKDUCKGO_LITE: return @"duckduckgo";
-    case YOZORA_SEARCH_YANDEX: return @"yandex";
-    case YOZORA_SEARCH_BING:
-    case YOZORA_SEARCH_BING_CHINA: return @"bing";
-    default: return @"google";
-    }
++ (void)setSearchEngine:(yozora_search_engine)core {
+    [[NSUserDefaults standardUserDefaults]
+        removeObjectForKey:@"ChistoCustomSearchTemplate"];
+    [self storeInteger:core forKey:AKSearchEngineKey];
 }
 
 // blocking is on until the user turns it off, a missing key is not an off switch
@@ -315,7 +299,7 @@ static void YZStartWatchingNetwork(void) {
     [self storeInteger:stamp forKey:YZHomeBackgroundStampKey];
 }
 
-+ (BOOL)mascotGlow { return [self boolForKey:YZMascotGlowKey defaultValue:YES]; }
++ (BOOL)mascotGlow { return NO; }
 + (void)setMascotGlow:(BOOL)enabled { [self storeBool:enabled forKey:YZMascotGlowKey]; }
 
 + (BOOL)webFonts { return [self boolForKey:YZWebFontsKey defaultValue:YES]; }
@@ -328,65 +312,8 @@ static void YZStartWatchingNetwork(void) {
 }
 + (void)setTextZoom:(NSInteger)percent { [self storeInteger:MIN((NSInteger)YZTextZoomMax, MAX((NSInteger)YZTextZoomMin, percent)) forKey:YZTextZoomKey]; }
 
-+ (NSString *)translateTarget {
-    NSString *stored = [[NSUserDefaults standardUserDefaults] stringForKey:YZTranslateTargetKey];
-    int index = yozora_tr_language_find([stored UTF8String]);
-    if (index < 0) {
-        // the first language the device lists, or the language of the interface when the table has none of them
-        NSArray *preferred = [NSLocale preferredLanguages];
-        index = [preferred count] ? yozora_tr_language_find([[preferred objectAtIndex:0] UTF8String]) : -1;
-        if (index < 0) {
-            switch ([self language]) {
-            case YZLanguageRussian: index = yozora_tr_language_find("ru"); break;
-            case YZLanguageEnglish: index = yozora_tr_language_find("en"); break;
-            case YZLanguageJapanese: index = yozora_tr_language_find("ja"); break;
-            case YZLanguageChinese: index = yozora_tr_language_find("zh-CN"); break;
-            }
-        }
-    }
-    return [NSString stringWithUTF8String:yozora_tr_language_code((size_t)index)];
-}
-+ (void)setTranslateTarget:(NSString *)code {
-    [[NSUserDefaults standardUserDefaults] setObject:code forKey:YZTranslateTargetKey];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    [[NSNotificationCenter defaultCenter] postNotificationName:YZSettingsDidChangeNotification object:self];
-}
 
 // a list of codes under one key: the base of a code is the language ("fr-CA" is "fr")
-+ (NSString *)translateBase:(NSString *)code {
-    int index = yozora_tr_language_find([code UTF8String]);
-    return index < 0 ? nil : [NSString stringWithUTF8String:yozora_tr_language_code((size_t)index)];
-}
-+ (BOOL)translateList:(NSString *)key contains:(NSString *)code {
-    NSString *base = [self translateBase:code];
-    return base && [[[NSUserDefaults standardUserDefaults] arrayForKey:key] containsObject:base];
-}
-+ (void)translateList:(NSString *)key set:(BOOL)on code:(NSString *)code {
-    NSString *base = [self translateBase:code];
-    if (!base)
-        return;
-    NSMutableArray *list = [NSMutableArray arrayWithArray:[[NSUserDefaults standardUserDefaults] arrayForKey:key]];
-    if (on && ![list containsObject:base])
-        [list addObject:base];
-    else if (!on)
-        [list removeObject:base];
-    [[NSUserDefaults standardUserDefaults] setObject:list forKey:key];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    [[NSNotificationCenter defaultCenter] postNotificationName:YZSettingsDidChangeNotification object:self];
-}
-+ (BOOL)translateNeverOffers:(NSString *)code { return [self translateList:YZTranslateNeverKey contains:code]; }
-+ (void)setTranslateNeverOffers:(BOOL)never language:(NSString *)code {
-    [self translateList:YZTranslateNeverKey set:never code:code];
-    // the two choices exclude each other
-    if (never)
-        [self translateList:YZTranslateAlwaysKey set:NO code:code];
-}
-+ (BOOL)translatesAtOnce:(NSString *)code { return [self translateList:YZTranslateAlwaysKey contains:code]; }
-+ (void)setTranslatesAtOnce:(BOOL)always language:(NSString *)code {
-    [self translateList:YZTranslateAlwaysKey set:always code:code];
-    if (always)
-        [self translateList:YZTranslateNeverKey set:NO code:code];
-}
 
 static YZAccentSlot *YZSlot(BOOL isPrivate) {
     YZAccentSlot *slot = isPrivate ? &YZPrivateAccent : &YZNormalAccent;
@@ -481,7 +408,7 @@ static void YZClearAccent(BOOL isPrivate) {
 }
 + (NSString *)homeName {
     NSString *name = [[NSUserDefaults standardUserDefaults] stringForKey:@"YZHomeName"];
-    return [name length] ? name : @"Yozora";
+    return [name length] ? name : @"chistonet";
 }
 static NSString *const YZHomeSiteOrderKey = @"YZHomeSiteOrder";
 static NSString *const YZHomeFavoriteOrderKey = @"YZHomeFavoriteOrder";
@@ -533,7 +460,7 @@ static NSString *const YZHomeGradientKey = @"YZHomeGradient";
 + (void)setHomeName:(NSString *)name {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *trimmed = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([trimmed length] && ![trimmed isEqualToString:@"Yozora"])
+    if ([trimmed length] && ![trimmed isEqualToString:@"chistonet"])
         [defaults setObject:[trimmed length] > 40 ? [trimmed substringToIndex:40] : trimmed forKey:@"YZHomeName"];
     else
         [defaults removeObjectForKey:@"YZHomeName"];
@@ -729,6 +656,16 @@ static NSString *YZAdblockRulesPath(void) {
     return status;
 }
 
++ (BOOL)loadImages {
+    return [[NSUserDefaults standardUserDefaults]
+        boolForKey:@"ChistonetLoadImages"];
+}
+
++ (void)setLoadImages:(BOOL)enabled {
+    [self storeBool:enabled
+             forKey:@"ChistonetLoadImages"];
+}
+
 + (void)applyToCore {
     static BOOL rulesGiven;
     if (!rulesGiven) {
@@ -736,7 +673,8 @@ static NSString *YZAdblockRulesPath(void) {
         NSData *rules = [[self adblockRules] dataUsingEncoding:NSUTF8StringEncoding];
         yozora_adblock_set_rules([rules bytes], [rules length], NULL);
     }
-    yozora_options options;
+    yozora_options options = {0};
+    options.load_images = [self loadImages] ? 1 : 0;
     options.javascript = [self javascript] ? 1 : 0;
     options.text_zoom_percent = (int)[self textZoom];
     options.block_third_party_cookies = [self blockThirdPartyCookies] ? 1 : 0;
@@ -747,12 +685,32 @@ static NSString *YZAdblockRulesPath(void) {
     // links to other apps are always offered, there is no setting for it
     options.external_links = 1;
     // sites follow the dark themes of the browser when they have a dark design
-    options.dark_appearance = ([self theme] != YZThemeLight || YZIncognito) ? 1 : 0;
+    options.dark_appearance = 1;
     yozora_set_options(&options);
     yozora_set_tracker_blocking([self blockTrackers] ? 1 : 0);
     YZStartWatchingNetwork();
-    yozora_set_economy_raster([self economyRasterActive] ? 1 : 0);
+    yozora_set_economy_raster(0);
     yozora_dns_set([[self dnsServer] UTF8String]);
+
+    NSString *menuFixDirectory = [self userscriptsDirectory];
+
+    [[NSFileManager defaultManager]
+        createDirectoryAtPath:menuFixDirectory
+        withIntermediateDirectories:YES
+        attributes:nil
+        error:NULL];
+
+    NSString *menuFixPath = [menuFixDirectory
+        stringByAppendingPathComponent:@"chistonet-menu-compat.user.js"];
+
+    if (![[NSFileManager defaultManager] fileExistsAtPath:menuFixPath]) {
+        NSString *menuFix = @"// ==UserScript==\n// @name Chistonet YouTube menu compatibility\n// @match https://www.youtube.com/*\n// @match https://m.youtube.com/*\n// @match https://youtube.com/*\n// @run-at document-end\n// @grant none\n// ==/UserScript==\n(function () {\n    var id = 'chistonet-opaque-video-menus';\n    if (document.getElementById(id)) return;\n    var style = document.createElement('style');\n    style.id = id;\n    style.textContent =\n        '.ytp-settings-menu,' +\n        '.ytp-popup.ytp-settings-menu,' +\n        'ytm-settings-menu,' +\n        'ytm-quality-menu,' +\n        'ytm-menu-popup-renderer' +\n        '{background-color:#181818!important;' +\n        'background-image:none!important;' +\n        'backdrop-filter:none!important;' +\n        '-webkit-backdrop-filter:none!important;}';\n    (document.head || document.documentElement).appendChild(style);\n})();\n";
+        [menuFix writeToFile:menuFixPath
+            atomically:YES
+            encoding:NSUTF8StringEncoding
+            error:NULL];
+    }
+
     yozora_userscripts_set_directory([[self userscriptsDirectory] fileSystemRepresentation]);
     // a stored text the core refuses (the defaults file was edited by hand) must not leave an older choice in force
     if (yozora_set_user_agent([[self userAgent] UTF8String]) != 0) {

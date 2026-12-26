@@ -75,11 +75,13 @@ else
         "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -create "${yozora_text_deps}/armv7/text/lib/${yozora_library}" \
             "${yozora_text_deps}/arm64/text/lib/${yozora_library}" -output "${yozora_build}/universal/${yozora_library}"
         chmod 644 "${yozora_build}/universal/${yozora_library}"
-        "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" "${yozora_build}/universal/${yozora_library}" -verify_arch armv7 arm64
+        "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch armv7 "${yozora_build}/universal/${yozora_library}"
+        "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch arm64 "${yozora_build}/universal/${yozora_library}"
     done
     "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -create "${yozora_text_deps}/armv7/text/bin/yozora-text" \
         "${yozora_text_deps}/arm64/text/bin/yozora-text" -output "${yozora_build}/yozora-text"
-    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" "${yozora_build}/yozora-text" -verify_arch armv7 arm64
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch armv7 "${yozora_build}/yozora-text"
+    "${YOZORA_LIPO:-${YOZORA_TC}/lipo}" -verify_arch arm64 "${yozora_build}/yozora-text"
     python3 -B "${yozora_root}/scripts/verify_core_ios.py" "${YOZORA_OTOOL:-${YOZORA_TC}/otool}" \
         "${yozora_build}/yozora-text" "${YOZORA_NM:-${YOZORA_TC}/nm}"
 fi

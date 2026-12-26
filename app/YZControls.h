@@ -39,9 +39,6 @@
 
 /* material 3 switch: a small thumb left when off, large right when on, travelling on the wobble curve */
 @interface YZToggle : UIControl {
-    UIView *_track;
-    UIView *_thumb;
-    // the classic design shows the switch of the system and the two views above stay hidden
     UISwitch *_system;
     BOOL _on;
 }

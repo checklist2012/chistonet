@@ -42,6 +42,7 @@ struct yozora_core {
     // the sheet that hides ad slots of the site, as last given to the page's content provider. core thread
     // only
     WTF::String hiding_css;
+    bool chisto_oled_sheet_installed { false };
     // requests the ad blocker stopped since the main frame began to load, read by the interface
     std::atomic<unsigned> blocked_on_page { 0 };
     RefPtr<WebCore::Page> page;
@@ -49,7 +50,6 @@ struct yozora_core {
     RefPtr<WebCore::GeolocationClient> geolocation_client;
     std::shared_ptr<WebCore::NotificationClient> notification_client;
     // the world the translation library runs in, made on its first use; destroyed before the page
-    RefPtr<WebCore::DOMWrapperWorld> translate_world;
     unsigned popup_depth { 0 };
     // the navigation to an address of another site that waits until the interface says whether an app opened it as a
     // universal link. core thread only; resolved at the next decision, a stop, a new load and the destroy
@@ -215,7 +215,6 @@ void yozora_core_console(yozora_core&, const std::string&);
 // core thread only: the core has not been destroyed
 bool yozora_core_is_live(yozora_core*);
 // the roots the translation requests are verified with, the same file the page loads use
-void yozora_translate_set_roots(const char*);
 // core thread only: gives media elements the player of the interface, once for the process
 void yozora_media_install();
 // core thread only: finds where the videos of the page are after a layout

@@ -83,7 +83,7 @@ static const CGFloat YZPopupWidth = 304;
     _panel.layer.position = CGPointMake(x + (leftward ? panelWidth : 0), y + (downward ? 0 : panelHeight));
     // the shadow lies on the panel and the corners are cut on the view inside it, a view that clips has no shadow
     _panel.layer.shadowColor = [[UIColor blackColor] CGColor];
-    _panel.layer.shadowOpacity = 0.3f;
+    _panel.layer.shadowOpacity = 0;
     _panel.layer.shadowRadius = 14;
     _panel.layer.shadowOffset = CGSizeMake(0, 5);
     _panel.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_panel.bounds cornerRadius:[YZTheme cardRadius]].CGPath;

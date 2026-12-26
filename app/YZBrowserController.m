@@ -3,16 +3,13 @@
 #import "YZGamepad.h"
 #import "YozoraRTC.h"
 #import "YZCertificates.h"
-#import "YZHomeElementsEditor.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZSystemNotifier.h"
 #import "YZControls.h"
 #import "YZLog.h"
 #import "YZCrash.h"
-#import "YZUpdateUI.h"
 #import "YZMediaPlayer.h"
 #import "YZMotion.h"
-#import "YZPasswords.h"
 #import "YZCompat.h"
 #import "YZSettings.h"
 #import "YZUserscriptsController.h"
@@ -23,7 +20,6 @@
 #include "yozora_color.h"
 #include "yozora_address.h"
 #include "yozora_home.h"
-#include "yozora_password.h"
 
 static NSString *const YZTabsDefaultsKey = @"YZTabs";
 static NSString *const YZCurrentTabDefaultsKey = @"YZCurrentTab";
@@ -36,22 +32,31 @@ static const NSInteger YZBottomSkirtTag = 7701;
 static void YZSetLinkDivisor(CADisplayLink *link, NSInteger divisor) {
     SEL preferred = NSSelectorFromString(@"setPreferredFramesPerSecond:");
     if (![link respondsToSelector:preferred]) {
-        link.frameInterval = divisor;
+        if (link.frameInterval != divisor)
+            link.frameInterval = divisor;
         return;
     }
     NSInteger maximum = 60;
     UIScreen *screen = [UIScreen mainScreen];
     if ([screen respondsToSelector:NSSelectorFromString(@"maximumFramesPerSecond")])
         maximum = MAX((NSInteger)30, [[screen valueForKey:@"maximumFramesPerSecond"] integerValue]);
-    ((void (*)(id, SEL, NSInteger))(void *)objc_msgSend)(link, preferred, MAX((NSInteger)1, maximum / divisor));
+    NSInteger desired = MAX((NSInteger)1, maximum / divisor);
+    SEL getter = NSSelectorFromString(@"preferredFramesPerSecond");
+
+    if ([link respondsToSelector:getter]) {
+        NSInteger current =
+            ((NSInteger (*)(id, SEL))(void *)objc_msgSend)(link, getter);
+
+        if (current == desired)
+            return;
+    }
+
+    ((void (*)(id, SEL, NSInteger))(void *)objc_msgSend)(
+        link, preferred, desired);
 }
 static const NSUInteger YZSuggestionLimit = 6;
 // the tray shows a page as wide as the screen in the stack of the flat design: the preview is as wide as the screen in pixels (at most 800),
 // 280 was enough for the cards of the grid and was stretched to twice its size here
-static CGFloat YZThumbnailPixels(void) {
-    UIScreen *screen = [UIScreen mainScreen];
-    return MIN((CGFloat)800, round(screen.bounds.size.width * screen.scale));
-}
 
 // the display link retains its target, this one holds the controller without retaining it
 @interface YZCoreLinkTarget : NSObject {
@@ -82,39 +87,6 @@ static BOOL YZSameString(NSString *a, NSString *b) {
 }
 
 // the view of a page as the tiles hold it at the scroll position, scaled down
-static UIImage *YZThumbnailFromView(UIView *view) {
-    CGSize size = view.bounds.size;
-    if (size.width < 1 || size.height < 1)
-        return nil;
-    // the page is drawn at the density of the screen, at 1 its text came out at half the pixels the preview needs
-    CGFloat captureScale = MIN([[UIScreen mainScreen] scale], (CGFloat)2048 / MAX(size.width, size.height));
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(size.width * captureScale, size.height * captureScale), YES, 1);
-    CGContextRef context = UIGraphicsGetCurrentContext();
-    if (!context) {
-        UIGraphicsEndImageContext();
-        return nil;
-    }
-    CGContextScaleCTM(context, captureScale, captureScale);
-    [view.layer renderInContext:context];
-    UIImage *capture = [UIGraphicsGetImageFromCurrentImageContext() retain];
-    UIGraphicsEndImageContext();
-    if (!capture)
-        return nil;
-    CGFloat scale = MIN(captureScale, YZThumbnailPixels() / size.width);
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(size.width * scale, size.height * scale), YES, 1);
-    context = UIGraphicsGetCurrentContext();
-    if (!context) {
-        UIGraphicsEndImageContext();
-        [capture release];
-        return nil;
-    }
-    // shrinking after the tile layers are flattened avoids seams between scaled tiles
-    [capture drawInRect:CGRectMake(0, 0, size.width * scale, size.height * scale)];
-    UIImage *result = UIGraphicsGetImageFromCurrentImageContext();
-    [capture release];
-    UIGraphicsEndImageContext();
-    return result;
-}
 
 // iOS 11 and later, absent from the iOS 5 headers
 @interface UIViewController (YZSafeArea)
@@ -148,8 +120,6 @@ static UIImage *YZThumbnailFromView(UIView *view) {
 - (void)layoutChrome;
 - (void)setBrowserFullscreen:(BOOL)fullscreen;
 - (void)installEdgeSwipes;
-- (void)trackEdgeColorAtTime:(CFTimeInterval)now;
-- (void)setEdgeColor:(UIColor *)top bottom:(UIColor *)bottom;
 - (void)cancelEdgeSwipe;
 - (void)updateChromeForced:(BOOL)forced;
 - (void)updateAddressDisplay;
@@ -166,10 +136,6 @@ static UIImage *YZThumbnailFromView(UIView *view) {
 - (void)setBottomBarShown:(BOOL)shown animated:(BOOL)animated;
 - (void)givePageRoomBack;
 - (void)moveTopBarAway:(BOOL)away animated:(BOOL)animated;
-- (YZTranslation *)currentTranslation;
-- (void)updateTranslationAnimated:(BOOL)animated;
-- (void)presentTranslateSheet;
-- (void)setTranslateBarShown:(BOOL)shown animated:(BOOL)animated;
 - (void)switchToTab:(NSUInteger)index fromTray:(BOOL)fromTray;
 - (void)addBlankTab;
 - (void)closeTabAtIndex:(NSUInteger)index;
@@ -206,13 +172,19 @@ static UIImage *YZThumbnailFromView(UIView *view) {
 
 // a button of the bottom bar: the glyph in the text color, a pill of the accent under it while pressed, a bounce of the whole button
 - (UIButton *)barButtonWithIcon:(YZIcon)icon action:(SEL)action label:(NSString *)label {
-    YZStateButton *button = [YZStateButton buttonWithType:UIButtonTypeCustom];
-    button.pillSize = CGSizeMake(56, 32);
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.adjustsImageWhenHighlighted = YES;
+    button.adjustsImageWhenDisabled = NO;
+    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    button.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
+    button.imageView.contentMode = UIViewContentModeCenter;
+
     [self styleBarButton:button icon:icon];
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-    YZMotionAttachBounce(button, 0.06f);
+
     button.accessibilityLabel = label;
     button.tag = icon;
+
     return button;
 }
 
@@ -220,40 +192,50 @@ static UIImage *YZThumbnailFromView(UIView *view) {
 - (void)styleField {
     [(YZWellView *)_field applyTheme];
     // the floating pill lifts off the page ground with a soft shadow, the other fields lie flat
-    BOOL floating = [YZTheme isFloatingBar];
     _field.layer.shadowColor = [[UIColor blackColor] CGColor];
-    _field.layer.shadowOpacity = floating ? ([YZTheme isDark] ? 0.5f : 0.14f) : 0;
+    _field.layer.shadowOpacity = 0;
     _field.layer.shadowRadius = 9;
     _field.layer.shadowOffset = CGSizeMake(0, 3);
 }
 
 - (void)styleCancelButton {
-    [_cancelButton setTitleColor:[YZTheme isClassic] ? [YZTheme barInkColor] : [YZTheme accentColor] forState:UIControlStateNormal];
-    if ([YZTheme isClassic]) {
-        // the title of a bar button of ios 5 and 6 carries the dark stamp under its letters
-        _cancelButton.titleLabel.shadowColor = [YZClassic stampColor];
-        _cancelButton.titleLabel.shadowOffset = CGSizeMake(0, -1);
-    } else {
-        _cancelButton.titleLabel.shadowColor = nil;
-    }
+    [_cancelButton setTitleColor:[YZTheme accentColor] forState:UIControlStateNormal];
+    _cancelButton.titleLabel.shadowColor = nil;
 }
 
 // the keys of the bars in the order they stand. the flat design and the floating bar have the share key where the others have the star (the star
 // lives in the menu there), the tabs and the menu close the row in every design but the floating one, which puts the menu before the tabs
 - (NSArray *)barButtons {
-    // the bar at the top has two keys, as Firefox has: back, forward and share are in its menu
     if ([self layoutAtTop])
-        return [NSArray arrayWithObjects:_tabsButton, _menuButton, nil];
-    if ([YZTheme isFloatingBar])
-        return [NSArray arrayWithObjects:_backButton, _forwardButton, _shareButton, _menuButton, _tabsButton, nil];
-    if ([YZTheme isFlat])
-        return [NSArray arrayWithObjects:_backButton, _forwardButton, _shareButton, _tabsButton, _menuButton, nil];
-    return [NSArray arrayWithObjects:_backButton, _forwardButton, _starButton, _tabsButton, _menuButton, nil];
+        return [NSArray arrayWithObjects:
+            _tabsButton, _menuButton, nil];
+
+    if ([self isWide] ||
+        self.view.bounds.size.width < 264)
+        return [NSArray arrayWithObjects:
+            _backButton,
+            _forwardButton,
+            _shareButton,
+            _tabsButton,
+            _menuButton,
+            nil];
+
+    return [NSArray arrayWithObjects:
+        _backButton,
+        _forwardButton,
+        _starButton,
+        _shareButton,
+        _tabsButton,
+        _menuButton,
+        nil];
 }
 
 - (void)styleBarButton:(UIButton *)button icon:(YZIcon)icon {
-    [button setImage:[YZTheme barIcon:icon size:24 disabled:NO] forState:UIControlStateNormal];
-    [button setImage:[YZTheme barIcon:icon size:24 disabled:YES] forState:UIControlStateDisabled];
+    [button setImage:[YZTheme barIcon:icon size:32 disabled:NO]
+            forState:UIControlStateNormal];
+
+    [button setImage:[YZTheme barIcon:icon size:32 disabled:YES]
+            forState:UIControlStateDisabled];
 }
 
 - (void)loadView {
@@ -282,8 +264,8 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     _banner.textColor = [YZTheme textColor];
     // the fonts of the views that live on follow the text size of the settings
     _banner.font = [YZTheme systemFontOfSize:14];
-    _input.font = [YZTheme systemFontOfSize:15];
-    _cancelButton.titleLabel.font = [YZTheme boldSystemFontOfSize:15];
+    _input.font = [YZTheme systemFontOfSize:17];
+    _cancelButton.titleLabel.font = [YZTheme systemFontOfSize:16];
     _banner.layer.cornerRadius = 14;
     _banner.layer.masksToBounds = YES;
     _banner.font = [YZTheme systemFontOfSize:14];
@@ -318,7 +300,7 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     // the classic design lays a rounded text field of the system under the address
     _field = [[YZWellView alloc] initWithFrame:CGRectZero];
     _field.userInteractionEnabled = YES;
-    _field.layer.cornerRadius = 20;
+    _field.layer.cornerRadius = 12;
     [self styleField];
     [_topBar addSubview:_field];
 
@@ -335,7 +317,7 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     _input.autocapitalizationType = UITextAutocapitalizationTypeNone;
     _input.autocorrectionType = UITextAutocorrectionTypeNo;
     _input.clearButtonMode = UITextFieldViewModeWhileEditing;
-    _input.font = [YZTheme systemFontOfSize:15];
+    _input.font = [YZTheme systemFontOfSize:17];
     _input.textColor = [YZTheme fieldInkColor];
     _input.keyboardAppearance = [YZTheme isDark] ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
     _input.textAlignment = YZTextAlignmentCenter;
@@ -345,35 +327,24 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     [_input addTarget:self action:@selector(inputChanged) forControlEvents:UIControlEventEditingChanged];
     [_field addSubview:_input];
 
-    _reloadButton = [[YZStateButton buttonWithType:UIButtonTypeCustom] retain];
-    [(YZStateButton *)_reloadButton setPillSize:CGSizeMake(32, 32)];
+    _reloadButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_reloadButton addTarget:self action:@selector(reloadPressed) forControlEvents:UIControlEventTouchUpInside];
-    YZMotionAttachBounce(_reloadButton, 0.1f);
     [_field addSubview:_reloadButton];
-    _micButton = [[YZStateButton buttonWithType:UIButtonTypeCustom] retain];
-    [(YZStateButton *)_micButton setPillSize:CGSizeMake(32, 32)];
+    _micButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_micButton addTarget:self action:@selector(micPressed) forControlEvents:UIControlEventTouchUpInside];
     _micButton.accessibilityLabel = YZT(@"Голосовой поиск");
     _micButton.hidden = YES;
     [self paintMic:NO];
     [_field addSubview:_micButton];
 
-    // the translation of the page: a card at the bottom of the page, the menu starts it by hand
-        _translateBar = [[YZTranslateBar alloc] initWithFrame:CGRectZero];
-    _translateBar.delegate = self;
-    // grows from its bottom edge so the card does not overshoot upward as a whole
-    _translateBar.layer.anchorPoint = CGPointMake(0.5f, 1);
-    _translateBar.hidden = YES;
-    [self.view addSubview:_translateBar];
     _bottomBarShown = YES;
     _pageReservesBar = YES;
     _pageReservesTop = YES;
 
-    _cancelButton = [[YZStateButton buttonWithType:UIButtonTypeCustom] retain];
-    [(YZStateButton *)_cancelButton setPillInsets:UIEdgeInsetsMake(10, 6, 10, 6)];
+    _cancelButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_cancelButton setTitle:YZT(@"Отмена") forState:UIControlStateNormal];
     [self styleCancelButton];
-    _cancelButton.titleLabel.font = [YZTheme boldSystemFontOfSize:15];
+    _cancelButton.titleLabel.font = [YZTheme systemFontOfSize:16];
     [_cancelButton addTarget:self action:@selector(cancelPressed) forControlEvents:UIControlEventTouchUpInside];
     _cancelButton.hidden = YES;
     [_topBar addSubview:_cancelButton];
@@ -413,7 +384,7 @@ static UIImage *YZThumbnailFromView(UIView *view) {
         [_tabs addObject:[[[YZTab alloc] init] autorelease]];
         [_tabsButton removeTarget:self action:@selector(tabsPressed) forControlEvents:UIControlEventTouchUpInside];
         [_tabsButton addTarget:self action:@selector(closePopup) forControlEvents:UIControlEventTouchUpInside];
-        [_tabsButton setImage:[YZTheme barIcon:YZIconClose size:24 disabled:NO] forState:UIControlStateNormal];
+        [_tabsButton setImage:[YZTheme barIcon:YZIconClose size:32 disabled:NO] forState:UIControlStateNormal];
         _tabsButton.accessibilityLabel = YZT(@"Закрыть");
     } else {
         [self restoreTabs];
@@ -577,11 +548,6 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     if (!_core)
         return;
     YZTab *tab = [self currentTab];
-    if (_hasFrame && ![tab isBlank]) {
-        UIImage *picture = YZThumbnailFromView(_pageView);
-        if (picture)
-            tab.thumbnail = picture;
-    }
     tab.scrollY = yozora_core_scroll_y(_core);
 }
 
@@ -614,14 +580,6 @@ static UIImage *YZThumbnailFromView(UIView *view) {
         yozora_core_expect_oauth(_core, _signIn.oauthState.UTF8String);
     _pageView.core = _core;
     _hasFrame = NO;
-    // the translation belongs to the core: a core that came back from the cache brings its own, a new one gets a new one
-    YZTranslation *translation = tab.translation;
-    if (!restored || !translation) {
-        [translation invalidate];
-        translation = [[[YZTranslation alloc] initWithCore:_core] autorelease];
-        tab.translation = translation;
-    }
-    translation.delegate = self;
     [self layoutChrome];
     // a new core starts in the mobile mode. a core that came back from the cache keeps the mode it had, and the setting may have
     // changed since: it takes the new one and loads its page again, as a change made while it was open does
@@ -682,16 +640,10 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     [_pageView clearFrame];
     _pageView.core = NULL;
     _pageEditing = NO;
-    // the translation is told before the core goes
-    [[self currentTab].translation invalidate];
-    [self currentTab].translation.delegate = nil;
-    [self currentTab].translation = nil;
     yozora_core_destroy(_core);
     _core = NULL;
-    [self updateTranslationAnimated:NO];
     _hasFrame = NO;
     _restoreScroll = 0;
-    _thumbnailDue = 0;
     _lastLoadState = 0;
 }
 
@@ -720,7 +672,6 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     _core = NULL;
     _hasFrame = NO;
     _restoreScroll = 0;
-    _thumbnailDue = 0;
     _lastLoadState = 0;
 }
 
@@ -747,17 +698,7 @@ static UIImage *YZThumbnailFromView(UIView *view) {
 
 // what the old page looked like, for the strip: its core is gone the moment the tab changes
 - (UIView *)snapshotOfPage {
-    CGRect bounds = _pageView.bounds;
-    if (bounds.size.width <= 0 || bounds.size.height <= 0 || !_hasFrame)
-        return nil;
-    UIGraphicsBeginImageContextWithOptions(bounds.size, YES, 0);
-    [_pageView.layer renderInContext:UIGraphicsGetCurrentContext()];
-    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    UIImageView *snapshot = [[[UIImageView alloc] initWithImage:image] autorelease];
-    snapshot.frame = _pageView.frame;
-    snapshot.userInteractionEnabled = NO;
-    return snapshot;
+    return nil;
 }
 
 - (void)dropTabSwitchCover {
@@ -792,7 +733,6 @@ static UIImage *YZThumbnailFromView(UIView *view) {
     [self createCore];
     [self saveTabs];
     [self updateChromeForced:YES];
-    [self updateTranslationAnimated:NO];
     // made after the chrome of the new tab is in place, so the picture stands where the live page will
     UIView *cover = [self coverForTab:target];
     if (!cover) {
@@ -966,7 +906,7 @@ static UIImage *YZThumbnailFromView(UIView *view) {
 
 - (void)openAddressText:(NSString *)text {
     char address[YOZORA_URL_CAP];
-    yozora_address_kind kind = yozora_address_resolve([text UTF8String], [YZSettings searchEngine], address, sizeof address);
+    yozora_address_kind kind = [YZSettings resolveAddressText:text into:address capacity:sizeof address];
     if (kind == YOZORA_ADDRESS_INVALID) {
         [self showError:YZT(@"Этот адрес не поддерживается")];
         return;
@@ -1262,160 +1202,6 @@ static void YZOpenInOtherApp(NSURL *url, BOOL universalOnly, void (^done)(BOOL o
     [_errorPopup showInView:self.view];
 }
 
-#pragma mark translation
-
-- (YZTranslation *)currentTranslation {
-    return _core ? [self currentTab].translation : nil;
-}
-
-- (void)translationDidChange:(YZTranslation *)translation {
-    if (translation == [self currentTranslation])
-        [self updateTranslationAnimated:YES];
-}
-
-- (BOOL)translationMayStartAlone:(YZTranslation *)translation {
-    (void)translation;
-    // the text of a private tab goes to the service only when the person asks for it
-    return ![[self currentTab] isPrivate];
-}
-
-// the card follows the phase of the translation of the page that is shown
-- (void)updateTranslationAnimated:(BOOL)animated {
-    YZTranslation *translation = [self currentTranslation];
-    YZTranslationPhase phase = translation ? translation.phase : YZTranslationIdle;
-    BOOL visible = phase != YZTranslationIdle && ![[self currentTab] isBlank];
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideFinishedTranslateBar) object:nil];
-    // a card that was closed stays closed until the phase changes
-    if ((int)phase != _translateBarDismissedPhase)
-        _translateBarDismissedPhase = -1;
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(translateOfferTimedOut) object:nil];
-    // an offer the person keeps closing is not made again by itself, the menu still translates
-    BOOL muted = phase == YZTranslationOffered && [self translateOffersMuted];
-    BOOL showBar = visible && !_editing && !muted && (int)phase != _translateBarDismissedPhase;
-    if (showBar) {
-        [_translateBar applyTheme];
-        [_translateBar showTranslation:translation animated:animated && _translateBarShown];
-        [self setTranslateBarShown:YES animated:animated];
-        if (phase == YZTranslationDone)
-            [self performSelector:@selector(hideFinishedTranslateBar) withObject:nil afterDelay:4];
-        // an offer that nobody answered leaves by itself after a while
-        else if (phase == YZTranslationOffered)
-            [self performSelector:@selector(translateOfferTimedOut) withObject:nil afterDelay:10];
-    } else
-        [self setTranslateBarShown:NO animated:animated];
-}
-
-// the card of a finished translation and the card of an offer nobody answered slide down and stay away until the phase changes
-- (void)hideFinishedTranslateBar {
-    _translateBarDismissedPhase = YZTranslationDone;
-    [self setTranslateBarShown:NO animated:YES];
-}
-
-- (void)translateOfferTimedOut {
-    if ([self currentTranslation].phase != YZTranslationOffered)
-        return;
-    _translateBarDismissedPhase = YZTranslationOffered;
-    [self setTranslateBarShown:NO animated:YES];
-}
-
-// three closes of the offer within ten minutes: the person does not want it
-- (BOOL)translateOffersMuted {
-    CFTimeInterval now = CACurrentMediaTime();
-    NSUInteger recent = 0;
-    for (NSNumber *time in _translateCloses) {
-        if (now - [time doubleValue] < 600)
-            ++recent;
-    }
-    return recent >= 3;
-}
-
-- (void)setTranslateBarShown:(BOOL)shown animated:(BOOL)animated {
-    if (shown == _translateBarShown)
-        return;
-    _translateBarShown = shown;
-    if (shown) {
-        _translateBar.hidden = NO;
-        _translateBar.alpha = 1;
-        _translateBar.transform = CGAffineTransformIdentity;
-        [self.view bringSubviewToFront:_translateBar];
-        // in as the card of the menu: from a small scale with a fade and the wobble
-        if (animated)
-            YZMotionAnimateEnter(_translateBar, CGAffineTransformMakeScale(0.4f, 0.4f), 0, YOZORA_MOTION_WOBBLE, 0);
-        return;
-    }
-    if (!animated) {
-        _translateBar.hidden = YES;
-        return;
-    }
-    // out: down and away on a plain curve, with no spring, so it never hops on the way out
-    YZMotionAnimateView(_translateBar, CGAffineTransformMakeTranslation(0, [YZTranslateBar height] + 28), 0, YOZORA_MOTION_EXIT, 0, ^(BOOL finished) {
-        (void)finished;
-        // a card that came back while this one left stays
-        if (!_translateBarShown) {
-            _translateBar.hidden = YES;
-            _translateBar.alpha = 1;
-            _translateBar.transform = CGAffineTransformIdentity;
-        }
-    });
-}
-
-- (void)presentTranslateSheet {
-    YZTranslation *translation = [self currentTranslation];
-    if (!translation)
-        return;
-    [_input resignFirstResponder];
-    [YZTranslateSheet presentInView:self.view bottomInset:[self chromeInsets].bottom translation:translation
-                         completion:^(NSString *source, NSString *target, BOOL showOriginal) {
-        if (showOriginal)
-            [translation showOriginal];
-        else
-            [translation translateFrom:source to:target];
-    }];
-}
-
-- (void)translateBarDidPressTranslate:(YZTranslateBar *)bar {
-    (void)bar;
-    YZTranslation *translation = [self currentTranslation];
-    [translation translateFrom:nil to:translation.target ? translation.target : [YZSettings translateTarget]];
-}
-
-- (void)translateBarDidPressOptions:(YZTranslateBar *)bar {
-    (void)bar;
-    [self presentTranslateSheet];
-}
-
-- (void)translateBarDidPressOriginal:(YZTranslateBar *)bar {
-    (void)bar;
-    [[self currentTranslation] showOriginal];
-}
-
-- (void)translateBarDidPressRetry:(YZTranslateBar *)bar {
-    (void)bar;
-    YZTranslation *translation = [self currentTranslation];
-    [translation translateFrom:translation.source to:translation.target ? translation.target : [YZSettings translateTarget]];
-}
-
-- (void)translateBarDidPressClose:(YZTranslateBar *)bar {
-    (void)bar;
-    YZTranslation *translation = [self currentTranslation];
-    // closing a running translation gives the page back as it was
-    if (translation.phase == YZTranslationWorking) {
-        [translation showOriginal];
-        return;
-    }
-    _translateBarDismissedPhase = (int)translation.phase;
-    if (translation.phase == YZTranslationOffered) {
-        if (!_translateCloses)
-            _translateCloses = [[NSMutableArray alloc] init];
-        [_translateCloses addObject:[NSNumber numberWithDouble:CACurrentMediaTime()]];
-        // only the last few closes matter
-        while ([_translateCloses count] > 6)
-            [_translateCloses removeObjectAtIndex:0];
-    }
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(translateOfferTimedOut) object:nil];
-    [self setTranslateBarShown:NO animated:YES];
-}
-
 #pragma mark bottom bar
 
 - (void)setBottomBarShown:(BOOL)shown animated:(BOOL)animated {
@@ -1514,27 +1300,28 @@ static void YZOpenInOtherApp(NSURL *url, BOOL universalOnly, void (^done)(BOOL o
 
 - (void)showHome {
     YZTab *tab = [self currentTab];
-    BOOL failed = _core && yozora_core_state(_core) == YOZORA_LOAD_FAILED;
+    BOOL failed = _core &&
+        yozora_core_state(_core) == YOZORA_LOAD_FAILED;
     BOOL blank = [tab isBlank] && !failed;
-    BOOL appearing = _home.hidden && blank;
+
+    _home.userInteractionEnabled = NO;
+    _home.backgroundColor = [UIColor blackColor];
+    _home.groundView.backgroundColor = [UIColor blackColor];
+
+    for (UIView *child in [_home subviews])
+        child.hidden = YES;
+
     [YZTheme setView:_home shown:blank scale:1];
     [YZTheme setView:_home.groundView shown:blank scale:1];
     [self paintBarsOverHome:blank force:NO];
+
     _errorPage.hidden = !failed;
     if (failed) {
         const char *status = yozora_core_status(_core);
-        [_errorPage showError:yozora_core_page_error(_core) address:[self currentURL] reason:status ? [NSString stringWithUTF8String:status] : nil];
-    }
-    if (blank) {
-        NSMutableArray *sites = [NSMutableArray arrayWithArray:[_store recentHistory]];
-        [sites sortUsingComparator:^NSComparisonResult(YZRecord *a, YZRecord *b) {
-            if (a.visits == b.visits)
-                return NSOrderedSame;
-            return a.visits > b.visits ? NSOrderedAscending : NSOrderedDescending;
-        }];
-        [_home showSites:sites bookmarks:[_store bookmarks]];
-        if (appearing)
-            [_home animateContents];
+        [_errorPage showError:yozora_core_page_error(_core)
+                      address:[self currentURL]
+                       reason:status ?
+            [NSString stringWithUTF8String:status] : nil];
     }
 }
 
@@ -1569,13 +1356,14 @@ static const CGFloat YZTabStripHeight = 44;
 }
 
 - (CGFloat)barHeight {
-    BOOL landscape = self.view.bounds.size.width > self.view.bounds.size.height;
-    // the bars of ios 7 are 44 points, 32 on a phone on its side, a little more here to keep the glyphs apart
-    if ([YZTheme isFlat])
-        return (landscape && ![YZTheme isPad]) ? 36 : 44;
-    if ([self isWide])
-        return 52;
-    return (landscape && ![YZTheme isPad]) ? 40 : 56;
+    BOOL landscape =
+        self.view.bounds.size.width >
+        self.view.bounds.size.height;
+
+    if (landscape && ![YZTheme isPad])
+        return 48;
+
+    return 56;
 }
 
 // the download line sits on the bottom bar on a phone and on the toolbar on a wide screen
@@ -1673,19 +1461,11 @@ static const CGFloat YZTabStripHeight = 44;
     UIView *statusStrip = [_topBar viewWithTag:2];
     statusStrip.bounds = CGRectMake(0, 0, width, top);
     statusStrip.center = CGPointMake(width / 2, top / 2);
-    // the side that has no bar takes the color of the page as in Safari: the strip behind the notch in the bottom layout, the strip over
-    // the home indicator in the top one. the side with the bar keeps the color of the bar. until the color is known the bottom layout
-    // shows the surface of the page
-    UIColor *stripColor = [YZTheme statusStripColor];
-    if (_barsOverHome)
-        stripColor = [UIColor clearColor];
-    else if (atBottom && ![YZTheme isClassic])
-        stripColor = _edgeColor ? _edgeColor : [YZTheme surfaceColor];
-    statusStrip.backgroundColor = stripColor;
+    statusStrip.backgroundColor = [UIColor blackColor];
     _home.groundView.frame = bounds;
     [_home groundResized];
     // the page ends above the home indicator in the top layout
-    BOOL footShown = !_fullscreen && !_barsOverHome && atTop && ![YZTheme isClassic] && _edgeBottomColor && bottom > 0 && _keyboardHeight <= 0 && !_editing;
+    BOOL footShown = !_fullscreen && !_barsOverHome && atTop && ![YZTheme isClassic] && bottom > 0 && _keyboardHeight <= 0 && !_editing;
     if (footShown && !_footStrip) {
         _footStrip = [[UIView alloc] initWithFrame:CGRectZero];
         _footStrip.userInteractionEnabled = NO;
@@ -1693,7 +1473,7 @@ static const CGFloat YZTabStripHeight = 44;
     }
     _footStrip.hidden = !footShown;
     if (footShown) {
-        _footStrip.backgroundColor = _edgeBottomColor;
+        _footStrip.backgroundColor = [UIColor blackColor];
         _footStrip.frame = CGRectMake(0, height - bottom, width, bottom);
     }
     _tabStrip.hidden = !wide;
@@ -1716,13 +1496,13 @@ static const CGFloat YZTabStripHeight = 44;
     _topBar.hidden = _fullscreen;
     _bottomBar.hidden = _fullscreen || wide || atTop;
     // the address field is the search bar of Material 3: a pill that leaves room for the cancel button while it is edited
-    CGFloat cancelWidth = _editing ? 80 : 0;
-    CGFloat fieldHeight = [YZTheme isFlat] ? MIN(bar - 14, (CGFloat)30) : [YZTheme isFloatingBar] ? bar - 10 : bar - 16;
+    CGFloat cancelWidth = _editing ? 84 : 0;
+    CGFloat fieldHeight = MIN(bar - 4, (CGFloat)44);
     CGFloat fieldLeft = insets.left + 12, fieldRight = insets.right + 12;
     if (wide) {
         // back and forward left, bookmark, tabs and menu right, cancel takes the right while the address is
         // edited
-        CGFloat slot = 48;
+        CGFloat slot = 54;
         for (NSUInteger i = 0; i < [buttons count]; ++i) {
             UIButton *button = [buttons objectAtIndex:i];
             CGFloat x = i < 2 ? insets.left + 8 + slot * i : width - insets.right - 8 - slot * ([buttons count] - i);
@@ -1736,7 +1516,7 @@ static const CGFloat YZTabStripHeight = 44;
         _bottomBar.frame = CGRectMake(0, height, width, 0);
     } else if (atTop) {
         // the tabs and the menu close the row on the right, the cancel key takes their place while the address is edited
-        CGFloat slot = 48;
+        CGFloat slot = 54;
         for (NSUInteger i = 0; i < [buttons count]; ++i) {
             UIButton *button = [buttons objectAtIndex:i];
             button.frame = CGRectMake(width - insets.right - 8 - slot * ([buttons count] - i), toolTop, slot, bar);
@@ -1765,16 +1545,14 @@ static const CGFloat YZTabStripHeight = 44;
     CGFloat addressTop = atBottom ? 0 : toolTop;
     _field.frame = CGRectMake(fieldLeft, addressTop + floor((bar - fieldHeight) / 2), MAX((CGFloat)0, width - fieldLeft - fieldRight - cancelWidth), fieldHeight);
     // the classic well carries its own corners in its picture
-    _field.layer.cornerRadius = [YZTheme isClassic] ? 0 : [YZTheme isFlat] ? 8 : fieldHeight / 2;
+    _field.layer.cornerRadius = 12;
     // a shadow without a path is rendered offscreen from the alpha of the layer on every frame, a slow thing on an old phone
-    _field.layer.shadowPath = [YZTheme isFloatingBar]
-        ? [[UIBezierPath bezierPathWithRoundedRect:_field.bounds cornerRadius:fieldHeight / 2] CGPath] : NULL;
+    _field.layer.shadowPath = NULL;
     _securityView.frame = _securityView.contentMode == UIViewContentModeScaleAspectFit ? CGRectMake(14, floor((fieldHeight - 22) / 2), 22, 22)
                                                                                          : CGRectMake(10, 0, 28, fieldHeight);
     // the classic field is a pill with a round end: the keys in it are a little smaller and stand off the end
-    BOOL classicField = [YZTheme isClassic];
-    CGFloat key = classicField ? fieldHeight - 6 : fieldHeight;
-    CGFloat endPad = classicField ? 8 : 4;
+    CGFloat key = fieldHeight;
+    CGFloat endPad = 4;
     CGFloat keyTop = (fieldHeight - key) / 2;
     _reloadButton.frame = CGRectMake(_field.bounds.size.width - key - endPad, keyTop, key, key);
     // the microphone stands where the reload key does when the page is blank and while the address is typed. there it also keeps the end of the text
@@ -1813,31 +1591,12 @@ static const CGFloat YZTabStripHeight = 44;
     // the page stands between the notch insets, the bars keep the full width
     CGRect page = CGRectMake(insets.left, pageTop, MAX((CGFloat)0, inner), MAX((CGFloat)0, height - pageTop - covered));
     _home.frame = page;
-    _backgroundEditor.frame = page;
-    _elementsEditor.frame = page;
     _errorPage.frame = page;
     _banner.frame = CGRectMake(insets.left + 12, pageTop + 8, MAX((CGFloat)0, inner - 24), 44);
     if (_debugOverlay) {
         // the corner of the page, under the bar, off the notch of a phone on its side
         CGSize overlay = [YZDebugOverlay preferredSize];
         _debugOverlay.frame = CGRectMake(MAX((CGFloat)0, width - overlay.width - 8 - insets.right), pageTop + 8, overlay.width, overlay.height);
-    }
-    // the card of the translation stands at the bottom of the page, a column on a wide screen
-    CGFloat barWidth = MIN(MAX((CGFloat)0, inner - 24), (CGFloat)560);
-    // the card follows the bottom edge of the page with a slide so it does not jump by the bar height. placed
-    // by bounds and center, its anchor is the bottom edge
-    CGPoint translateBottom = CGPointMake(insets.left + floor((inner - barWidth) / 2) + barWidth / 2, CGRectGetMaxY(page) - 10);
-    CGRect translateBounds = CGRectMake(0, 0, barWidth, [YZTranslateBar height]);
-    if (!CGPointEqualToPoint(_translateBar.center, translateBottom) || !CGRectEqualToRect(_translateBar.bounds, translateBounds)) {
-        BOOL slides = _translateBarShown && !_translateBar.hidden && _translateBar.bounds.size.width == barWidth && [YZTheme animationsEnabled];
-        void (^place)(void) = ^{
-            _translateBar.bounds = translateBounds;
-            _translateBar.center = translateBottom;
-        };
-        if (slides)
-            [UIView animateWithDuration:0.28 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseInOut animations:place completion:nil];
-        else
-            place();
     }
     // the address row of the bottom layout stands over the keyboard, the suggestions end above it
     CGFloat suggestionsBottom = atBottom && _editing ? (_keyboardHeight > 0 ? _keyboardHeight : bottom) + bar : MAX((CGFloat)0, _keyboardHeight);
@@ -1968,9 +1727,8 @@ static const CGFloat YZTabStripHeight = 44;
         _shownBlank = blank;
         _shownSecure = secure;
         // the key of the translation belongs to a page: the start page has none, whatever was offered before
-        [self updateTranslationAnimated:NO];
         BOOL loading = state == YOZORA_LOAD_LOADING;
-        [_reloadButton setImage:[YZTheme chromeIcon:(loading ? YZIconStop : YZIconReload) size:[YZTheme isFlat] ? 18 : 20 color:[YZTheme fieldHintColor]]
+        [_reloadButton setImage:[YZTheme chromeIcon:(loading ? YZIconStop : YZIconReload) size:28 color:[YZTheme fieldHintColor]]
                        forState:UIControlStateNormal];
         _reloadButton.hidden = blank || _editing;
         // the microphone takes the place of the reload key on a blank page
@@ -1981,13 +1739,6 @@ static const CGFloat YZTabStripHeight = 44;
                                       color:(secure || (blank && [YZSettings incognito])) ? [YZTheme fieldAccentColor] : [YZTheme fieldHintColor]];
         // the floating bar shows the mark of the search engine on a blank page, small, in place of the glass
         _securityView.contentMode = UIViewContentModeCenter;
-        if (blank && [YZTheme isFloatingBar] && ![YZSettings incognito]) {
-            UIImage *mark = [YZTheme logoNamed:[YZSettings searchEngineLogoName:[YZSettings searchEngine]]];
-            if (mark) {
-                _securityView.image = mark;
-                _securityView.contentMode = UIViewContentModeScaleAspectFit;
-            }
-        }
         _securityView.hidden = !blank && !secure;
         if (state != YOZORA_LOAD_FAILED)
             [self showBanner:nil];
@@ -2001,10 +1752,8 @@ static const CGFloat YZTabStripHeight = 44;
     }
     if (forced || bookmarked != _shownBookmarked || blankChanged) {
         _shownBookmarked = bookmarked;
-        UIImage *star = [YZTheme chromeIcon:(bookmarked ? YZIconStarFilled : YZIconStar) size:24
+        UIImage *star = [YZTheme chromeIcon:(bookmarked ? YZIconStarFilled : YZIconStar) size:32
                                 color:bookmarked ? [YZTheme barHighlightColor] : [YZTheme barInkColor]];
-        if ([YZTheme isClassic])
-            star = [YZClassic stampedImage:star];
         [_starButton setImage:star forState:UIControlStateNormal];
         [self setBarButton:_starButton enabled:!blank];
         [self setBarButton:_shareButton enabled:!blank && !_popupMode && [self canShare]];
@@ -2013,8 +1762,8 @@ static const CGFloat YZTabStripHeight = 44;
     if (forced || (int)[_tabs count] != _shownTabCount) {
         BOOL changed = _shownTabCount > 0 && (int)[_tabs count] != _shownTabCount;
         _shownTabCount = (int)[_tabs count];
-        [_tabsButton setImage:_popupMode ? [YZTheme barIcon:YZIconClose size:24 disabled:NO]
-                                       : [YZTheme barTabsIconWithCount:[_tabs count] size:24]
+        [_tabsButton setImage:_popupMode ? [YZTheme barIcon:YZIconClose size:32 disabled:NO]
+                                       : [YZTheme barTabsIconWithCount:[_tabs count] size:32]
                        forState:UIControlStateNormal];
         if (changed && !_popupMode)
             [YZTheme animateFeedbackOfView:_tabsButton.imageView];
@@ -2272,10 +2021,22 @@ static const CGFloat YZTabStripHeight = 44;
         }
     }
     yozora_media_request media;
-    while (_core && yozora_core_take_media(_core, &media))
+
+    // Preserve scrolling and touch responsiveness when a page
+    // creates or updates many media elements.
+    CFTimeInterval mediaDeadline =
+        CACurrentMediaTime() + 0.002;
+
+    for (NSUInteger mediaPass = 0;
+         mediaPass < 8 &&
+         _core &&
+         CACurrentMediaTime() < mediaDeadline &&
+         yozora_core_take_media(_core, &media);
+         ++mediaPass) {
+
         [self handleMedia:&media];
+    }
     [_pageView advanceFlingAtTime:link.timestamp];
-    [self trackEdgeColorAtTime:link.timestamp];
     [_pageView updateInput];
     if ([_pageView isFirstResponder] != _pageEditing) {
         _pageEditing = [_pageView isFirstResponder];
@@ -2315,27 +2076,13 @@ static const CGFloat YZTabStripHeight = 44;
     yozora_load_state state = yozora_core_state(_core);
     // a page that has just finished is photographed after a moment, once its first frames are on screen
     if ((int)state != _lastLoadState) {
-        if (state == YOZORA_LOAD_COMPLETE) {
-            _thumbnailDue = link.timestamp + 1.2;
-            // the language of the page is found once it has loaded
-            if (![[self currentTab] isBlank] && !yozora_core_download_navigation(_core))
-                [[self currentTab].translation pageDidLoad];
-            [self fillPasswordOfLoadedPage];
-            _edgeSampleDue = link.timestamp + 0.3;
-        } else if (state == YOZORA_LOAD_LOADING) {
-            [self capturePasswordOfLeavingPage];
-            [self setEdgeColor:nil bottom:nil];
-            [[self currentTab].translation cancel];
+        if (state == YOZORA_LOAD_LOADING) {
             // a new page starts at its own size, like in Safari
             [_pageView resetZoom];
             // a page that starts to load shows the bar it came with
             [self setBottomBarShown:YES animated:YES];
         }
         _lastLoadState = (int)state;
-    }
-    if (_thumbnailDue && link.timestamp >= _thumbnailDue && !_pageView.active) {
-        _thumbnailDue = 0;
-        [self captureCurrentTab];
     }
     if (_restoreScroll && state == YOZORA_LOAD_COMPLETE) {
         yozora_core_scroll(_core, _restoreScroll);
@@ -2454,70 +2201,11 @@ static const CGFloat YZTabStripHeight = 44;
 // a page that starts to load may be leaving a login form that was just sent: the old document and the typed fields stay until the answer of
 // the new page commits, and the script runs on the core thread before that answer is handled. an answer that commits first leaves nothing
 // to read and nothing is offered
-- (void)capturePasswordOfLeavingPage {
-    YZTab *tab = [self currentTab];
-    YZTranslation *runner = tab.translation;
-    if (!runner || !_core)
-        return;
-    [runner runScript:[YZPasswords captureScript] completion:^(NSString *answer) {
-        YZPasswordCapture *capture = [YZPasswords captureFromAnswer:answer];
-        if (capture && tab == [self currentTab])
-            [self offerToSavePassword:capture];
-    }];
-}
 
 // asks as Safari does: save (or update a changed password), never for this site, not now. an offer that meets another sheet is dropped
-- (void)offerToSavePassword:(YZPasswordCapture *)capture {
-    if (_controlSheet || _targetMenu || _filePicker || _menu || self.presentedViewController || !_tabsView.hidden)
-        return;
-    BOOL never = [YZPasswords neverSavesForSite:capture.site];
-    NSString *stored = never ? nil : [YZPasswords passwordForSite:capture.site user:capture.user];
-    yozora_password_offer offer = yozora_password_decide([capture.user UTF8String], [capture.password UTF8String], [stored UTF8String], never);
-    if (offer == YOZORA_PASSWORD_IGNORE)
-        return;
-    BOOL update = offer == YOZORA_PASSWORD_UPDATE;
-    NSString *who = [capture.user length] ? [NSString stringWithFormat:@"%@ (%@)", capture.site, capture.user] : capture.site;
-    NSString *title = [NSString stringWithFormat:update ? YZT(@"Обновить пароль для %@?") : YZT(@"Сохранить пароль для %@?"), who];
-    NSMutableArray *texts = [NSMutableArray arrayWithObject:update ? YZT(@"Обновить пароль") : YZT(@"Сохранить пароль")];
-    NSMutableArray *icons = [NSMutableArray arrayWithObject:[NSNumber numberWithInt:YZIconLock]];
-    if (!update) {
-        [texts addObject:YZT(@"Никогда для этого сайта")];
-        [icons addObject:[NSNumber numberWithInt:YZIconDelete]];
-    }
-    [texts addObject:YZT(@"Не сейчас")];
-    [icons addObject:[NSNumber numberWithInt:YZIconClose]];
-    [_input resignFirstResponder];
-    NSInteger neverIndex = update ? -1 : 1;
-    _controlSheet = [[YZPickers presentActionsInView:self.view title:title texts:texts icons:icons bottomInset:[self chromeInsets].bottom
-                                          completion:^(NSInteger index) {
-        [_controlSheet release];
-        _controlSheet = nil;
-        if (index == 0) {
-            NSString *reason = nil;
-            if (![YZPasswords savePassword:capture.password site:capture.site user:capture.user error:&reason])
-                [self showError:[NSString stringWithFormat:YZT(@"Пароль не сохранён: %@"), reason]];
-        } else if (index == neverIndex) {
-            [YZPasswords setNeverSaves:YES site:capture.site];
-        }
-    }] retain];
-}
 
 // a loaded https page with one empty password field takes the login saved last for its site, as the keychain of Safari fills it. the page
 // sees the values like typed ones, so only the exact site of the top frame gets them
-- (void)fillPasswordOfLoadedPage {
-    YZTranslation *runner = [self currentTab].translation;
-    NSString *site = [YZPasswords siteOfAddress:[self currentURL]];
-    if (!runner || !site)
-        return;
-    NSArray *accounts = [YZPasswords accountsForSite:site];
-    if (![accounts count])
-        return;
-    YZPasswordAccount *account = [accounts objectAtIndex:0];
-    NSString *password = [YZPasswords passwordForSite:site user:account.user];
-    NSString *script = password ? [YZPasswords fillScriptWithUser:account.user password:password] : nil;
-    if (script)
-        [runner runScript:script completion:^(NSString *answer) { (void)answer; }];
-}
 
 #pragma mark page and home delegates
 
@@ -2616,26 +2304,12 @@ typedef enum { YZHomeActionBackground, YZHomeActionAdd, YZHomeActionRemove, YZHo
 
 // the controls of the background stand on the start page itself, over its foot, and the page shows the change under them
 - (void)presentHomeBackground {
-    if (_backgroundEditor)
-        return;
-    _backgroundEditor = [[YZHomeBackgroundEditor alloc] initWithHome:_home host:self changed:^{ [_home applyTheme]; } finished:^{
-        [_backgroundEditor release];
-        _backgroundEditor = nil;
-    }];
-    [_backgroundEditor presentInView:self.view];
-    _backgroundEditor.frame = _home.frame;
+
 }
 
 // the switches of the parts of the page stand on the page itself over its foot and the page shows every change under them
 - (void)presentHomeElements {
-    if (_elementsEditor)
-        return;
-    _elementsEditor = [[YZHomeElementsEditor alloc] initWithHome:_home changed:^{ [_home relayoutAnimated]; } finished:^{
-        [_elementsEditor release];
-        _elementsEditor = nil;
-    }];
-    [_elementsEditor presentInView:self.view];
-    _elementsEditor.frame = _home.frame;
+
 }
 
 // the search line of the start page opens the address field as a tap on the address bar does
@@ -2869,117 +2543,6 @@ static const CGFloat YZEdgeKeySize = 44;
     }];
 }
 
-#pragma mark edge color
-
-// the colors the page has at the top and at the bottom of the screen, one on each line: the theme-color of the page for the top, else the
-// first background that is not transparent from the element at the edge up to the root. an unknown color is an empty line
-static NSString *const YZEdgeColorScript =
-    @"(function(){function ok(c){return c&&c!=='transparent'&&!/^rgba\\(\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*0\\s*\\)$/.test(c);}"
-    "function at(y){var e=document.elementFromPoint(Math.floor(innerWidth/2),y);while(e){var c=getComputedStyle(e).backgroundColor;if(ok(c))return c;e=e.parentElement;}return '';}"
-    "var m=document.querySelector('meta[name=\"theme-color\"]');"
-    "return ((m&&m.content)?m.content:at(1))+'\\n'+at(innerHeight-2);})()";
-
-// rgb(), rgba() and hex forms, what a computed style and a theme-color give. a color that is mostly transparent is not one
-static UIColor *YZColorFromCSS(NSString *text) {
-    text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([text length] < 4 || [text length] > 64)
-        return nil;
-    if ([text hasPrefix:@"#"]) {
-        NSString *hex = [text substringFromIndex:1];
-        if ([hex length] == 3) {
-            NSMutableString *wide = [NSMutableString string];
-            for (NSUInteger i = 0; i < 3; ++i)
-                [wide appendFormat:@"%C%C", [hex characterAtIndex:i], [hex characterAtIndex:i]];
-            hex = wide;
-        }
-        uint8_t rgb[3];
-        if ([hex length] != 6 || !yozora_color_parse_hex([[@"#" stringByAppendingString:hex] UTF8String], 7, rgb))
-            return nil;
-        return [UIColor colorWithRed:rgb[0] / 255.0f green:rgb[1] / 255.0f blue:rgb[2] / 255.0f alpha:1];
-    }
-    if (![text hasPrefix:@"rgb"])
-        return nil;
-    NSMutableArray *numbers = [NSMutableArray array];
-    NSScanner *scanner = [NSScanner scannerWithString:text];
-    [scanner scanUpToCharactersFromSet:[NSCharacterSet decimalDigitCharacterSet] intoString:NULL];
-    while (![scanner isAtEnd] && [numbers count] < 4) {
-        double value;
-        if (![scanner scanDouble:&value])
-            break;
-        [numbers addObject:[NSNumber numberWithDouble:value]];
-        [scanner scanUpToCharactersFromSet:[NSCharacterSet decimalDigitCharacterSet] intoString:NULL];
-    }
-    if ([numbers count] < 3)
-        return nil;
-    double alpha = [numbers count] > 3 ? [[numbers objectAtIndex:3] doubleValue] : 1;
-    if (alpha < 0.5)
-        return nil;
-    return [UIColor colorWithRed:MIN(255.0, [[numbers objectAtIndex:0] doubleValue]) / 255.0f
-                           green:MIN(255.0, [[numbers objectAtIndex:1] doubleValue]) / 255.0f
-                            blue:MIN(255.0, [[numbers objectAtIndex:2] doubleValue]) / 255.0f alpha:1];
-}
-
-- (void)setEdgeColor:(UIColor *)top bottom:(UIColor *)bottom {
-    BOOL same = (top == _edgeColor || (top && _edgeColor && [top isEqual:_edgeColor]))
-        && (bottom == _edgeBottomColor || (bottom && _edgeBottomColor && [bottom isEqual:_edgeBottomColor]));
-    if (same)
-        return;
-    NSLog(@"yozora: page edge colors top %@ bottom %@", top, bottom);
-    [top retain];
-    [_edgeColor release];
-    _edgeColor = top;
-    [bottom retain];
-    [_edgeBottomColor release];
-    _edgeBottomColor = bottom;
-    [UIView animateWithDuration:[YZTheme animationsEnabled] ? 0.2 : 0 animations:^{ [self layoutChrome]; }];
-    // the clock and the icons follow the page: dark over a light color, light over a dark one. ios before 13 take the style from the
-    // application, later ones ask the controller
-    [[UIApplication sharedApplication] setStatusBarStyle:[self preferredStatusBarStyle]];
-    SEL update = NSSelectorFromString(@"setNeedsStatusBarAppearanceUpdate");
-    if ([self respondsToSelector:update])
-        [self performSelector:update];
-}
-
-// the page is asked after a load and a moment after the scroll stopped, a page is not asked while it moves
-- (void)trackEdgeColorAtTime:(CFTimeInterval)now {
-    // the start page is no site to ask: it says itself what stands at its edges, the surface, the gradient or the photo
-    if (!_home.hidden && ![YZTheme isClassic]) {
-        _edgeSampleDue = 0;
-        [self setEdgeColor:_home.topEdgeColor bottom:_home.bottomEdgeColor];
-        return;
-    }
-    if (!_core || [YZTheme isClassic] || [[self currentTab] isBlank]) {
-        _edgeSampleDue = 0;
-        [self setEdgeColor:nil bottom:nil];
-        return;
-    }
-    int scroll = yozora_core_scroll_y(_core);
-    if (scroll != _edgeScroll) {
-        _edgeScroll = scroll;
-        _edgeSampleDue = now + 0.35;
-    }
-    if (!_edgeSampleDue || now < _edgeSampleDue || _edgeSampling || yozora_core_state(_core) != YOZORA_LOAD_COMPLETE)
-        return;
-    _edgeSampleDue = 0;
-    YZTab *tab = [[self currentTab] retain];
-    if (!tab.translation) {
-        [tab release];
-        return;
-    }
-    _edgeSampling = YES;
-    [tab.translation runScript:YZEdgeColorScript completion:^(NSString *answer) {
-        _edgeSampling = NO;
-        if (tab == [self currentTab] && _core && yozora_core_state(_core) == YOZORA_LOAD_COMPLETE)
-        {
-            NSArray *lines = [answer componentsSeparatedByString:@"\n"];
-            UIColor *top = [lines count] > 0 ? YZColorFromCSS([lines objectAtIndex:0]) : nil;
-            UIColor *bottom = [lines count] > 1 ? YZColorFromCSS([lines objectAtIndex:1]) : nil;
-            [self setEdgeColor:top bottom:bottom];
-        }
-        [tab release];
-    }];
-}
-
 - (void)reloadPressed {
     if (!_core)
         return;
@@ -3091,7 +2654,6 @@ static UIColor *YZColorFromCSS(NSString *text) {
         if (!_popupMode)
             add(YZMenuFullscreen, YZT(@"На весь экран"), YZIconTabs);
         add(YZMenuFindInPage, YZT(@"Найти на странице"), YZIconSearch);
-        add(YZMenuTranslate, YZT(@"Перевести страницу"), YZIconTranslate);
         add(YZMenuReader, YZT(@"Режим чтения"), YZIconFont);
         if (!incognito)
             add(YZMenuSavePage, YZT(@"Сохранить страницу"), YZIconDownload);
@@ -3314,9 +2876,6 @@ static size_t YZSnapshotBudget(void) {
     case YZMenuFindInPage:
         [self showFindBar];
         break;
-    case YZMenuTranslate:
-        [self presentTranslateSheet];
-        break;
     case YZMenuReader:
         [self openReader];
         break;
@@ -3357,11 +2916,6 @@ static size_t YZSnapshotBudget(void) {
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
-    if (_edgeColor && ([self layoutAtBottom] || _barsOverHome) && ![YZTheme isClassic]) {
-        CGFloat red, green, blue, alpha;
-        if ([_edgeColor getRed:&red green:&green blue:&blue alpha:&alpha])
-            return YZStatusBarStyle(0.299f * red + 0.587f * green + 0.114f * blue <= 0.55f);
-    }
     return [YZTheme statusBarStyle];
 }
 
@@ -3456,13 +3010,6 @@ static size_t YZSnapshotBudget(void) {
     [self openExternalURL:[NSURL URLWithString:address]];
 }
 
-- (void)checkForUpdate {
-    [YZUpdate check:^(YZRelease *release, BOOL failed) {
-        (void)failed;
-        if ([YZUpdate isNewer:release])
-            [YZUpdateCard presentInView:self.view openPage:^{ [self openExternalURL:[NSURL URLWithString:YZReleasePageAddress]]; }];
-    }];
-}
 
 - (void)listController:(YZListController *)controller didSelectURL:(NSString *)url {
     (void)controller;
@@ -3999,7 +3546,6 @@ typedef enum {
     _reloadButton.hidden = editing || [[self currentTab] isBlank];
     if (editing)
         [self setBottomBarShown:YES animated:YES];
-    [self updateTranslationAnimated:YES];
     [YZTheme setView:_cancelButton shown:editing scale:1];
     [YZTheme setView:_suggestionsTable shown:editing scale:1];
     // the address field narrows to make room for the cancel button
@@ -4062,7 +3608,7 @@ static UIImage *YZMicImage(CGFloat size, UIColor *color) {
 
 // the key is the accent while the phone listens
 - (void)paintMic:(BOOL)listening {
-    [_micButton setImage:YZMicImage(22, listening ? [YZTheme accentColor] : [YZTheme fieldHintColor]) forState:UIControlStateNormal];
+    [_micButton setImage:YZMicImage(28, listening ? [YZTheme accentColor] : [YZTheme fieldHintColor]) forState:UIControlStateNormal];
 }
 
 // a press listens and the words are put in the field as they come, the last version is the search. a second press ends the listening
@@ -4104,24 +3650,29 @@ static UIImage *YZMicImage(CGFloat size, UIColor *color) {
     [_suggestions removeAllObjects];
     NSMutableSet *seen = [NSMutableSet set];
     char address[YOZORA_URL_CAP];
-    if ([query length] && yozora_address_resolve([query UTF8String], [YZSettings searchEngine], address, sizeof address) != YOZORA_ADDRESS_INVALID) {
+    if ([query length] && [YZSettings resolveAddressText:query into:address capacity:sizeof address] != YOZORA_ADDRESS_INVALID) {
         YZRecord *typed = [[[YZRecord alloc] init] autorelease];
         typed.url = [NSString stringWithUTF8String:address];
         typed.title = [NSString stringWithFormat:YZT(@"Перейти или искать: %@"), query];
         [_suggestions addObject:typed];
         [seen addObject:typed.url];
     }
-    NSMutableArray *sources = [NSMutableArray arrayWithArray:[_store bookmarks]];
-    [sources addObjectsFromArray:[_store recentHistory]];
-    for (YZRecord *record in sources) {
+    NSArray *sources = [NSArray arrayWithObjects:
+        [_store bookmarks] ?: [NSArray array],
+        [_store recentHistory] ?: [NSArray array], nil];
+    for (NSArray *source in sources) {
         if ([_suggestions count] > YZSuggestionLimit)
             break;
-        if ([seen containsObject:record.url])
-            continue;
-        if ([query length] && ![self text:record.url matches:query] && ![self text:record.title matches:query])
-            continue;
-        [seen addObject:record.url];
-        [_suggestions addObject:record];
+        for (YZRecord *record in source) {
+            if ([_suggestions count] > YZSuggestionLimit)
+                break;
+            if ([seen containsObject:record.url])
+                continue;
+            if ([query length] && ![self text:record.url matches:query] && ![self text:record.title matches:query])
+                continue;
+            [seen addObject:record.url];
+            [_suggestions addObject:record];
+        }
     }
     [_suggestionsTable reloadData];
 }
@@ -4285,8 +3836,6 @@ static UIImage *YZSuggestionMark(void) {
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [_switchCover removeFromSuperview];
     [_switchCover release];
-    [_edgeColor release];
-    [_edgeBottomColor release];
     [_footStrip release];
     _edgeBack.delegate = nil;
     _edgeForward.delegate = nil;
@@ -4311,7 +3860,6 @@ static UIImage *YZSuggestionMark(void) {
     [_jitDialog release];
     [_addSiteDialog dismissSilently];
     [_addSiteDialog release];
-    [_backgroundEditor release];
     [_signIn release];
     [_camera stop];
     [_camera release];
@@ -4369,9 +3917,6 @@ static UIImage *YZSuggestionMark(void) {
     [_errorPage release];
     [_banner release];
     [_errorPopup release];
-    _translateBar.delegate = nil;
-    [_translateBar release];
-    [_translateCloses release];
     [_debugOverlay release];
     [_suggestionsTable release];
     [_tabsView release];

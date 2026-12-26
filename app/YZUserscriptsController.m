@@ -1,5 +1,5 @@
 #import "YZUserscriptsController.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZControls.h"
 #import "YZCrash.h"
@@ -500,7 +500,7 @@ static const NSInteger YZScriptChipNew = 10000;
     [_card addSubview:_bar];
     _logo = [[UIImageView alloc] initWithImage:YZTampermonkeyLogo(48)];
     _logo.layer.shadowColor = [[UIColor blackColor] CGColor];
-    _logo.layer.shadowOpacity = 0.28f;
+    _logo.layer.shadowOpacity = 0;
     _logo.layer.shadowRadius = 6;
     _logo.layer.shadowOffset = CGSizeMake(0, 2);
     [_bar addSubview:_logo];
@@ -548,11 +548,11 @@ static const NSInteger YZScriptChipNew = 10000;
 
 - (void)styleButton:(UIButton *)button kind:(YZScriptGlyphKind)kind accent:(BOOL)accent {
     BOOL classic = [YZTheme isClassic];
-    UIColor *fill = classic ? [YZClassic barMidColor] : (accent ? [YZTheme accentColor] : [YZTheme stateColor]);
-    [YZClassic styleKey:button color:fill radius:9 modernRadius:22];
+    UIColor *fill = classic ? [UIColor blackColor] : (accent ? [YZTheme accentColor] : [YZTheme stateColor]);
+    [YZTheme styleKey:button color:fill radius:9 modernRadius:22];
     UIImage *glyph;
     if (classic)
-        glyph = [YZClassic stampedImage:YZScriptGlyph(kind, 22, [UIColor whiteColor])];
+        glyph = (YZScriptGlyph(kind, 22, [UIColor whiteColor]));
     else
         glyph = YZScriptGlyph(kind, 22, accent ? [UIColor whiteColor] : [YZTheme accentColor]);
     [button setImage:glyph forState:UIControlStateNormal];
@@ -687,14 +687,14 @@ static const NSInteger YZScriptChipNew = 10000;
 - (UIButton *)chipWithTitle:(NSString *)title glyph:(UIImage *)glyph selected:(BOOL)selected tag:(NSInteger)tag {
     UIButton *chip = [UIButton buttonWithType:UIButtonTypeCustom];
     BOOL classic = [YZTheme isClassic];
-    UIColor *fill = selected ? (classic ? [YZClassic barMidColor] : [YZTheme accentColor]) : (classic ? [UIColor colorWithWhite:0.5f alpha:1] : [YZTheme stateColor]);
-    [YZClassic styleKey:chip color:fill radius:9 modernRadius:16];
+    UIColor *fill = selected ? (classic ? [UIColor blackColor] : [YZTheme accentColor]) : (classic ? [UIColor colorWithWhite:0.5f alpha:1] : [YZTheme stateColor]);
+    [YZTheme styleKey:chip color:fill radius:9 modernRadius:16];
     chip.titleLabel.font = [YZTheme boldSystemFontOfSize:14];
     chip.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
     if (title)
         [chip setTitle:title forState:UIControlStateNormal];
     if (!classic)
-        [chip setTitleColor:selected ? [UIColor whiteColor] : [YZTheme textColor] forState:UIControlStateNormal];
+        [chip setTitleColor:selected ? [UIColor blackColor] : [YZTheme textColor] forState:UIControlStateNormal];
     if (glyph) {
         [chip setImage:glyph forState:UIControlStateNormal];
         chip.titleEdgeInsets = UIEdgeInsetsMake(0, 6, 0, -6);
@@ -1100,7 +1100,7 @@ static const NSInteger YZScriptChipNew = 10000;
 - (void)pickFromSheet {
     NSString *accept = @".js";
     if (![YZFilePicker hasSourceForAccept:accept]) {
-        [self showProblem:YZT(@"Выбирать нечего: скачайте файл .user.js в Yozora, он появится в «Загрузках», или вставьте скрипт из буфера обмена")];
+        [self showProblem:YZT(@"Выбирать нечего: скачайте файл .user.js в chistonet, он появится в «Загрузках», или вставьте скрипт из буфера обмена")];
         return;
     }
     _picking = YES;

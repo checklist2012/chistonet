@@ -1,5 +1,5 @@
 #import "YZErrorPopup.h"
-#import "YZClassic.h"
+#import "YZChromeViews.h"
 #import "YZCompat.h"
 #import "YZMotion.h"
 #import "YZStrings.h"
@@ -29,7 +29,7 @@ static const CGFloat YZPopupButtonHeight = 44;
     [(YZPlateView *)_card setSheetCornersInModern:YES];
     [(YZPlateView *)_card applyTheme];
     _card.layer.shadowColor = [UIColor blackColor].CGColor;
-    _card.layer.shadowOpacity = 0.3f;
+    _card.layer.shadowOpacity = 0;
     _card.layer.shadowRadius = 18;
     _card.layer.shadowOffset = CGSizeMake(0, 8);
     [self addSubview:_card];
@@ -54,8 +54,8 @@ static const CGFloat YZPopupButtonHeight = 44;
     _button = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _button.titleLabel.font = [YZTheme boldSystemFontOfSize:16];
     [_button setTitle:YZT(@"Понятно") forState:UIControlStateNormal];
-    [_button setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    [YZClassic styleKey:_button color:[YZTheme isClassic] ? [YZClassic barMidColor] : [YZTheme accentColor] radius:8 modernRadius:YZPopupButtonHeight / 2];
+    [_button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [YZTheme styleKey:_button color:[YZTheme isClassic] ? [UIColor blackColor] : [YZTheme accentColor] radius:8 modernRadius:YZPopupButtonHeight / 2];
     [_button addTarget:self action:@selector(dismiss) forControlEvents:UIControlEventTouchUpInside];
     YZMotionAttachBounce(_button, 0.04f);
     [_card addSubview:_button];

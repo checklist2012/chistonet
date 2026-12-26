@@ -43,7 +43,6 @@ typedef enum {
     YZIconTabNew,
     YZIconImage,
     YZIconLink,
-    YZIconTranslate,
     YZIconSwap,
     YZIconHardware,
     YZIconBugReport,
@@ -157,7 +156,6 @@ typedef enum {
 /* the tab counter is a rounded square with the number inside */
 + (UIImage *)tabsIconWithCount:(NSUInteger)count size:(CGFloat)size color:(UIColor *)color;
 /* a colored mark of a search engine (@"google", @"duckduckgo"), drawn as it is and not tinted, nil when the file is missing */
-+ (UIImage *)logoNamed:(NSString *)name;
 /* the app name in Metropolis Bold, the face of the Firefox wordmark, as a tinted picture of the given height */
 + (UIImage *)wordmarkWithHeight:(CGFloat)height color:(UIColor *)color;
 /* the picture of the chosen mascot for a place: @"hero" (start page and splash), @"sticker" (about) or @"error" */

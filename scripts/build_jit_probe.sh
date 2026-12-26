@@ -49,5 +49,6 @@ done
 "${yozora_lipo}" -create "${yozora_stage}/armv7/yozora-jit-probe" "${yozora_stage}/arm64/yozora-jit-probe" -output "${yozora_output}/yozora-jit-probe"
 cp "${yozora_root}/tools/yozora-jit.entitlements" "${yozora_output}/yozora-jit.entitlements"
 "${yozora_lipo}" -info "${yozora_output}/yozora-jit-probe"
-"${yozora_lipo}" "${yozora_output}/yozora-jit-probe" -verify_arch armv7 arm64
+"${yozora_lipo}" -verify_arch armv7 "${yozora_output}/yozora-jit-probe"
+"${yozora_lipo}" -verify_arch arm64 "${yozora_output}/yozora-jit-probe"
 python3 -B "${yozora_root}/scripts/verify_ios.py" "${yozora_otool}" "${yozora_output}/yozora-jit-probe" --system-only

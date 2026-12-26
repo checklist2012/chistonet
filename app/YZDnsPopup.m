@@ -66,7 +66,7 @@ static UITextField *YZDnsMakeField(id<UITextFieldDelegate> delegate) {
     _card = [[UIView alloc] initWithFrame:CGRectZero];
     _card.layer.cornerRadius = 28;
     _card.layer.shadowColor = [[UIColor blackColor] CGColor];
-    _card.layer.shadowOpacity = 0.32f;
+    _card.layer.shadowOpacity = 0;
     _card.layer.shadowRadius = 22;
     _card.layer.shadowOffset = CGSizeMake(0, 10);
     [self addSubview:_card];
