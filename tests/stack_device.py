@@ -50,7 +50,7 @@ def main(target, address):
     server = ThreadingHTTPServer(("0.0.0.0", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     directory = os.environ.get("YOZORA_DEVICE_DIR", "/var/root/yozora-probe")
-    ssh = (["sshpass", "-e"] if "SSHPASS" in os.environ else []) + ["ssh", "-o", "LogLevel=ERROR"]
+    ssh = (["sshpass", "-e"] if "SSHPASS" in os.environ else []) + ["ssh", "-o", "LogLevel=ERROR", "-o", "HostKeyAlgorithms=+ssh-rsa", "-o", "PubkeyAcceptedKeyTypes=+ssh-rsa"]
     if "YOZORA_DEVICE_SSH_CONFIG" in os.environ:
         ssh += ["-F", os.environ["YOZORA_DEVICE_SSH_CONFIG"]]
     failures = 0

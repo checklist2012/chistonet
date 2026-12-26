@@ -34,7 +34,7 @@ OUT = args.output
 OUT.mkdir(parents=True, exist_ok=True)
 DEVICE = args.directory
 HOST = args.host
-SSH = (['sshpass', '-e'] if 'SSHPASS' in os.environ else []) + ['ssh', '-o', 'StrictHostKeyChecking=yes', '-o', 'HostKeyAlgorithms=+ssh-rsa', '-o', 'LogLevel=ERROR', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=2']
+SSH = (['sshpass', '-e'] if 'SSHPASS' in os.environ else []) + ['ssh', '-o', 'StrictHostKeyChecking=yes', '-o', 'HostKeyAlgorithms=+ssh-rsa', '-o', 'PubkeyAcceptedKeyTypes=+ssh-rsa', '-o', 'LogLevel=ERROR', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=2']
 PAGES = {
     '/blank': b'<!doctype html><title>blank</title><body style="background:#eef">hello',
     '/article': ('<!doctype html><title>article</title><body style="margin:8px;font:16px sans-serif">' + ''.join(f'<h2>Paragraph {i}</h2><p>' + 'Text for layout and scrolling. ' * 20 + '</p>' for i in range(100))).encode(),
