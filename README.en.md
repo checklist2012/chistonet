@@ -11,6 +11,15 @@
   A minimalist browser for older iPhones and iPads, based on <a href="https://github.com/sqmrak/yozora">Yozora</a>.
 </p>
 
+## Install
+
+Add this repository in **Cydia** → **Sources** → **Edit** → **Add**:
+
+```text
+https://checklist2012.github.io/cydia/
+```
+[Releases](https://github.com/checklist2012/chistonet/releases) has .ipa 
+
 ## About
 
 **chistonet** is a customized version of Yozora with a WebKit-based browser engine and native UIKit interface, designed for comfortable reading and navigation on older devices.
