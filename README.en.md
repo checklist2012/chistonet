@@ -68,7 +68,7 @@ Removed the password manager and password autofill, built-in page translation an
 | Architecture | Minimum iOS | Formats |
 |---|---|---|
 | armv7 | 5.0 | DEB, IPA |
-| arm64 | 9.0 | DEB, IPA |
+| arm64 | 7.0 | DEB, IPA |
 
 DEB installation requires a jailbroken device. IPA installation requires a compatible signing and installation method.
 

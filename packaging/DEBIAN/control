@@ -1,10 +1,10 @@
 Package: ru.checklist2012.chistonet
 Name: chistonet
-Version: 1.06
+Version: 1.07
 Architecture: all
 Description: web browser with an own webkit engine for jailbroken iOS 5 and later (armv7 + arm64)
 Maintainer: sqmrak
-Author: sqmrak
+Author: sqmrak, checklist2012
 Section: Networking
 Priority: optional
 License: GPL-3.0-only
